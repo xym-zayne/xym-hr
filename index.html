@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#7A1F1F">
 <title>XYM HR</title>
@@ -77,15 +77,41 @@ td.cl{background:repeating-linear-gradient(135deg,#F6F1EA,#F6F1EA 7px,#EFE7DC 7p
 .ln.off{background:var(--cbg);font-weight:800;border-radius:0 6px 6px 0}
 .ln.me{box-shadow:inset 0 0 0 1px var(--c);border-radius:0 6px 6px 0}
 .ln i{font-style:normal;white-space:nowrap;display:inline-block}
-.rhint{font-size:12.5px;color:var(--quiet);margin:0 2px 8px;display:flex;align-items:center;gap:6px}
-@media (orientation:landscape){ .rhint{display:none} main{max-width:none} table.ros{font-size:12.5px} }
-@media (orientation:landscape) and (max-height:520px){
-  header{position:static;padding:calc(env(safe-area-inset-top) + 5px) 12px 5px} header .brand img{width:26px;height:26px} header h1 small{display:none}
-  .hbtn,.avatar{height:30px;min-width:30px;width:auto} .avatar{width:30px}
-  main{padding:8px 12px 20px} .mnav{margin:0 0 6px} .mnav .t{font-size:17px} .mnav .t small{display:inline;margin-left:8px}
-  .navb,.today-b{height:32px} .navb{width:34px} .banner{padding:6px 12px;margin-bottom:6px}
-  table.ros td{height:auto;min-height:60px;padding:4px 5px 5px} .dh{min-height:18px;margin-bottom:2px} .clt{margin-top:4px}
-  .tabs,.fab{display:none!important} .legend{margin-top:8px} }
+
+body.port main{padding-left:6px;padding-right:6px}
+body.port .rhint{display:none}
+body.port .rwrap{overflow:hidden}
+body.port table.ros{min-width:0;font-size:10.5px}
+body.port table.ros th{font-size:11px;padding:6px 0}
+body.port table.ros td{height:84px;padding:3px 2px 4px}
+body.port .dh{min-height:18px;margin-bottom:2px}
+body.port .dn{min-width:18px;height:18px;font-size:11.5px}
+body.port .phl{font-size:8.5px;padding:0 3px}
+body.port .ln{border-left-width:2px;padding:0 0 0 3px;margin-bottom:2px;line-height:1.25;letter-spacing:-.2px}
+body.port .ln b{display:block;margin:0;font-size:10px}
+body.port .ln.off b{display:inline;margin-right:2px}
+body.port .ln.me{box-shadow:none;background:var(--cbg)}
+body.port .clt{font-size:11px;letter-spacing:0;margin-top:10px}
+body.land .rhint{display:none}
+body.land main{max-width:none}
+body.land table.ros{font-size:12.5px}
+body.landsm header{position:static;padding:calc(env(safe-area-inset-top) + 5px) 12px 5px}
+body.landsm header .brand img{width:26px;height:26px}
+body.landsm header h1 small{display:none}
+body.landsm .hbtn,body.landsm .avatar{height:30px;min-width:30px;width:auto}
+body.landsm .avatar{width:30px}
+body.landsm main{padding:8px 12px 20px}
+body.landsm .mnav{margin:0 0 6px}
+body.landsm .mnav .t{font-size:17px}
+body.landsm .mnav .t small{display:inline;margin-left:8px}
+body.landsm .navb,body.landsm .today-b{height:32px}
+body.landsm .navb{width:34px}
+body.landsm .banner{padding:6px 12px;margin-bottom:6px}
+body.landsm table.ros td{height:auto;min-height:60px;padding:4px 5px 5px}
+body.landsm .dh{min-height:18px;margin-bottom:2px}
+body.landsm .clt{margin-top:4px}
+body.landsm .tabs,body.landsm .fab{display:none!important}
+body.landsm .legend{margin-top:8px}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
 .legend span{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:20px;padding:5px 10px;font-size:12px;color:var(--quiet);box-shadow:var(--shadow)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%}
@@ -149,6 +175,10 @@ table.bal th:first-child,table.bal td:first-child{text-align:left}
 .menu a.red{color:#B00020}
 .profile{display:flex;align-items:center;gap:12px;background:#fff;border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);margin-bottom:6px}
 .profile .avatar{width:44px;height:44px;background:var(--redsoft);font-size:16px}
+body.rot #vApp{position:fixed;top:0;left:100vw;width:100vh;height:100vw;overflow:auto;transform-origin:top left;transform:rotate(90deg);background:var(--bg)}
+body.rot header{position:static}
+.rotb{border:0;background:#fff;border-radius:12px;height:40px;padding:0 11px;color:var(--red);font-size:13.5px;font-weight:700;box-shadow:var(--shadow);white-space:nowrap}
+body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 .demo{background:#F2C14E;color:#2B2320;text-align:center;font-size:12px;padding:3px}
 .empty{text-align:center;color:var(--quiet);padding:30px 10px}
 .empty div{font-size:36px;margin-bottom:6px}
@@ -186,12 +216,13 @@ table.bal th:first-child,table.bal td:first-child{text-align:left}
     <section id="pCal">
       <div class="mnav">
         <div class="t" id="mTitle"></div>
+        <button class="rotb" id="bRot" onclick="toggleRotate()"></button>
         <button class="today-b" onclick="goToday()" data-t="today"></button>
         <button class="navb" id="bPrev" onclick="moveMonth(-1)">‹</button>
         <button class="navb" id="bNext" onclick="moveMonth(1)">›</button>
       </div>
       <div id="pendBanner" class="banner hide" onclick="setPage('approve')"></div>
-      <div class="rhint"><span>📱↻</span><span data-t="rotate"></span></div>
+      
       <div class="rwrap" id="cal"><table class="ros" id="ros"></table><div class="hide"><div id="wk"></div><div id="grid"></div></div></div>
       <div class="legend" id="legend"></div>
     </section>
@@ -228,7 +259,7 @@ table.bal th:first-child,table.bal td:first-child{text-align:left}
 const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v9';
+const APP_VERSION   = 'hr-v10';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -330,9 +361,40 @@ async function shrink(file){
   return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.72));
 }
 
+/* =================== LAYOUT / ROTATE =================== */
+let rotState = null;   // null | 'lock' (real landscape lock) | 'css' (rotated by CSS)
+function layout(){
+  const rot = rotState==='css', B = document.body.classList;
+  const land = rot || matchMedia('(orientation:landscape)').matches;
+  const shortSide = rot ? innerWidth : Math.min(innerWidth, innerHeight);
+  B.toggle('rot', rot); B.toggle('land', land); B.toggle('landsm', land && shortSide <= 520);
+  B.toggle('port', !land && innerWidth <= 600);
+  if ($('bRot')) $('bRot').textContent = land ? (lang==='zh'?'↺ 直看':'↺ Portrait') : (lang==='zh'?'⟳ 横看':'⟳ Landscape');
+}
+async function toggleRotate(){
+  const land = document.body.classList.contains('land');
+  if (!land) {
+    const wait = (pr, ms) => Promise.race([pr, new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')), ms))]);
+    try { if (!document.documentElement.requestFullscreen || !screen.orientation?.lock) throw 0;
+          if (!document.fullscreenElement) await wait(document.documentElement.requestFullscreen({navigationUI:'hide'}), 1500);
+          await wait(screen.orientation.lock('landscape'), 1500); rotState='lock';
+          await new Promise(r=>setTimeout(r,700));
+          if (innerHeight > innerWidth) throw 0; }
+    catch(e){ if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); rotState='css'; }
+  } else {
+    if (rotState==='lock') { try { await screen.orientation.lock('portrait'); } catch(e){} try { await document.exitFullscreen(); } catch(e){} try { screen.orientation.unlock(); } catch(e){} }
+    rotState=null;
+  }
+  setTimeout(()=>{ layout(); if (rosterCache?.ros) drawRoster(); }, 250);
+}
+let _lastCompact = null;
+function onResize(){ layout(); const c = compact(); if (c!==_lastCompact && rosterCache?.ros) drawRoster(); _lastCompact = c; }
+addEventListener('resize', onResize); addEventListener('orientationchange', ()=>setTimeout(onResize,200));
+document.addEventListener('fullscreenchange', ()=>{ if (!document.fullscreenElement && rotState==='lock') { rotState=null; setTimeout(onResize,200); } });
+
 /* =================== START =================== */
 (async function start(){
-  applyLang();
+  layout(); applyLang();
   if (DEMO) $('demoBar').classList.remove('hide');
   try { await api.init(); } catch(e){ toast(errMsg(e)); }
   try { me = await api.me(); } catch(e){ me = null; }
@@ -364,6 +426,7 @@ function enterApp(){
 
 /* =================== LANGUAGE =================== */
 function applyLang(){
+  layout();
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
   $('hLang') && ($('hLang').textContent = lang==='zh' ? 'EN' : '中');
@@ -485,12 +548,14 @@ async function renderRoster(){
     rosterCache = {ros, cal, start, end, first}; drawRoster();
   } catch(e){ toast(errMsg(e)); }
 }
+const shortT = x => x.replace(/(\d)(:00)?\s*(am|pm)/gi,'$1').replace(/\s+/g,'');
+const compact = () => document.body.classList.contains('port');
 const isOff = r => /休息|半天|请假|jinjang|增江/i.test(r.text||'') ? 1 : 0;
 let staffShort = {};
 function rosLine(r){
   const col = staffColor[r.staff_id] || '#2A211D';
   const cls = ['ln', isOff(r)?'off':'', me && r.staff_id===me.id ? 'me':''].join(' ');
-  return `<span class="${cls}" style="--c:${col};--cbg:${col}1A"><b>${esc(r.short)}</b>${esc(r.text).split(/\s*,\s*/).map(x=>`<i>${x}</i>`).join('\n')}</span>`;
+  return `<span class="${cls}" style="--c:${col};--cbg:${col}1A"><b>${esc(r.short)}</b>${esc(r.text).split(/\s*,\s*/).map(x=>`<i>${compact()?shortT(x):x}</i>`).join('\n')}</span>`;
 }
 function drawLegend(){
   const ids = Object.keys(staffColor).filter(id=>staffShort[id]);
@@ -500,7 +565,7 @@ function drawRoster(){
   const {ros, cal, start, end, first} = rosterCache; const byD = {}, today = todayISO();
   for (const r of ros) if (r.text) (byD[r.day] ||= []).push(r);
   const cl = new Set(cal.filter(x=>x.kind==='closure').map(x=>x.day)); const ph = {}; for (const x of cal) if (x.kind==='holiday') ph[x.day] = lang==='zh'?(x.label_zh||x.label):x.label;
-  const order = ['YV','WX','B']; const wk = lang==='zh' ? ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'] : t('wk');
+  const order = ['YV','WX','B']; const wk = compact() ? (lang==='zh'?['一','二','三','四','五','六','日']:['M','T','W','T','F','S','S']) : lang==='zh' ? ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'] : t('wk');
   let h = `<colgroup>${'<col>'.repeat(7)}</colgroup><tr>${wk.map((w,i)=>`<th class="${i>4?'we':''}">${w}</th>`).join('')}</tr>`;
   for (let w = new Date(start); w <= end; w.setDate(w.getDate()+7)) {
     let tr = '<tr>';
@@ -688,7 +753,7 @@ function makeDemo(){
     {id:3,staff_id:'w',type:'LEAVE',start_date:'2026-12-11',end_date:'2026-12-11',half:null,days:1,status:'approved'},
     {id:4,staff_id:'w',type:'LEAVE',start_date:'2027-02-03',end_date:'2027-02-05',half:null,days:3,status:'pending',reason:'Balik kampung'},
     {id:5,staff_id:'b',type:'SL',start_date:'2026-12-09',end_date:'2026-12-09',half:'PM',days:.5,status:'pending'}];
-  let who = null, nid = 6; const man = {'2026-12-07b':'10am-8:30pm','2026-12-07w':'10:30am-3pm, 6pm-10pm','2026-12-07y':'休息','2026-12-05b':'Jinjang','2026-12-08b':'休息','2026-12-08y':'12pm-10pm','2026-12-08w':'10am-3pm, 6pm-10pm'};
+  let who = null, nid = 6; const man = {'2026-12-05w':'10am-3pm, 5pm-10pm','2026-12-05y':'11am-10pm','2026-12-06b':'Jinjang','2026-12-06w':'10am-3pm, 5pm-10pm','2026-12-06y':'11am-10pm','2026-12-10w':'6pm-10pm','2026-12-10y':'12pm-10pm','2026-12-24w':'6pm-10pm','2026-12-24y':'12pm-10pm','2026-12-12b':'Jinjang','2026-12-12w':'10am-3pm, 5pm-10pm','2026-12-12y':'11am-10pm','2026-12-13b':'Jinjang','2026-12-13w':'10am-3pm, 5pm-10pm','2026-12-13y':'11am-10pm','2026-12-19b':'Jinjang','2026-12-19w':'10am-3pm, 5pm-10pm','2026-12-19y':'11am-10pm','2026-12-20b':'Jinjang','2026-12-20w':'10am-3pm, 5pm-10pm','2026-12-20y':'11am-10pm','2026-12-21w':'10:30am-3pm, 6pm-10pm','2026-12-21b':'10am-8:30pm','2026-12-22w':'10am-3pm, 6pm-10pm','2026-12-22y':'12pm-10pm','2026-12-07b':'10am-8:30pm','2026-12-07w':'10:30am-3pm, 6pm-10pm','2026-12-07y':'休息','2026-12-05b':'Jinjang','2026-12-08b':'休息','2026-12-08y':'12pm-10pm','2026-12-08w':'10am-3pm, 6pm-10pm'};
   const nick = id => staff.find(s=>s.id===id).nickname;
   return {
     async init(){}, async session(){ return who; },
