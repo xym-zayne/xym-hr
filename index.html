@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#7A1F1F">
 <title>XYM HR</title>
@@ -95,6 +95,23 @@ table.bal th:first-child,table.bal td:first-child{text-align:left}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#2B2320;color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;z-index:40;max-width:90vw;text-align:center}
 .menu a{display:block;padding:14px 6px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:17px}
 .menu a.red{color:#B00020}
+.segs{display:flex;gap:6px;margin:0 0 10px}
+.segs button{flex:1;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:15px}
+.segs button.on{background:var(--red);border-color:var(--red);color:#fff}
+.rwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid var(--line);border-radius:10px}
+table.ros{border-collapse:collapse;min-width:760px;width:100%;table-layout:fixed;font-size:12.5px}
+table.ros td,table.ros th{border:1px solid #CFC3B2;vertical-align:top;padding:3px 5px}
+table.ros th{background:var(--beige);font-weight:600;color:var(--ink)}
+table.ros .ttl td{font-weight:700;font-size:15px;color:var(--red);border:0;padding:6px}
+table.ros tr.dt td{background:#F7F1E8;font-weight:600;text-align:right;font-size:12.5px}
+table.ros tr.dt td.out{color:#C9BDB0}
+table.ros tr.dt td.ph{color:var(--red2)}
+table.ros tr.ct td{height:74px;white-space:pre-line;line-height:1.35}
+table.ros tr.ct td.cl{background:#EEE8E1;text-align:center;vertical-align:middle;font-weight:600;color:#5A4E45}
+table.ros tr.ct td.edit{cursor:pointer}
+.rl-off{color:var(--quiet)} .rl-pend{color:var(--amber);font-style:italic} .rl-me{background:#FFF4E0;border-radius:3px} .rl-lv{color:var(--amber);font-weight:600} .rl-jj{color:#2E5C8A;font-weight:600} .rl-ph{color:var(--red2);font-size:11.5px}
+.rhint{font-size:12.5px;color:var(--quiet);margin:6px 2px}
+@media (orientation:landscape){ .rhint{display:none} main{max-width:none} }
 .demo{background:#F2C14E;color:#2B2320;text-align:center;font-size:12px;padding:3px}
 </style>
 </head>
@@ -134,18 +151,16 @@ table.bal th:first-child,table.bal td:first-child{text-align:left}
           <button class="navb" id="bNext" onclick="moveMonth(1)">›</button>
         </div>
       </div>
-      <div class="cal" id="cal">
-        <div class="wk" id="wk"></div>
-        <div class="grid" id="grid"></div>
-      </div>
+      <div id="pendBanner" class="hide" onclick="setPage('approve')" style="background:#FFF4E0;border:1px solid #F2C14E;border-radius:12px;padding:10px 12px;margin:0 0 8px;font-weight:600;cursor:pointer"></div>
+      <div class="rhint" data-t="rotate"></div>
+      <div class="rwrap" id="cal"><table class="ros" id="ros"></table><div class="hide"><div id="wk"></div><div id="grid"></div></div></div>
       <div class="legend">
-        <span><i style="background:var(--green)"></i><span data-t="lgMine"></span></span>
-        <span><i style="background:#E6F2EA"></i><span data-t="lgOthers"></span></span>
-        <span><i style="border:1px dashed var(--amber)"></i><span data-t="lgPending"></span></span>
-        <span><i style="background:#FBE3E3"></i><span data-t="lgPH"></span></span>
-        <span><i style="background:#E0D8CF"></i><span data-t="lgClosed"></span></span>
+        <span style="color:#1E5AA8;font-weight:700">B</span><span style="color:#2E7D32;font-weight:700">YV</span><span style="color:#C62828;font-weight:700">WX</span>
+        <span><b>请假 / 休息</b> = <span data-t="lgBold"></span></span>
+        <span><i style="background:#EEE8E1"></i><span data-t="lgClosed"></span></span>
+        <span data-t="lgBlank"></span>
       </div>
-      <button class="btn" onclick="openApply()" data-t="applyBtn"></button>
+      <button class="btn" id="bApply" onclick="openApply()" data-t="applyBtn"></button>
     </section>
 
     <!-- my leave -->
@@ -178,17 +193,17 @@ table.bal th:first-child,table.bal td:first-child{text-align:left}
 const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v1';
+const APP_VERSION   = 'hr-v7';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
 const DEMO = !SUPABASE_URL || new URLSearchParams(location.search).has('demo');
 let sb = null;
 const T = {
- zh:{tagline:'请假 · 日历',staffId:'员工编号',pin:'密码 (6位数字)',login:'登入',today:'今天',
-  lgMine:'我的假',lgOthers:'同事请假',lgPending:'等待批准',lgPH:'公共假期',lgClosed:'店休',
+ zh:{lgBold:'粗字，排在最上面',lgLeave:'已批准',lgRest:'休息日',lgBlank:'空白 = 平常的班',tabCal:'📅 日历',tabRoster:'🗓 排班',rotate:'↻ 手机打横看整个月',rEdit:'点格子可以改排班。空白 = 平常的班。',rSave:'保存',rClear:'清除 (用自动)',rAuto:'自动',closed2:'店休息',tagline:'请假 · 日历',staffId:'员工编号',pin:'密码 (6位数字)',login:'登入',today:'今天',
+  lgMine:'我的假',lgOthers:'同事请假',lgPending:'等批准',lgPH:'公共假期',lgClosed:'店休',
   applyBtn:'＋ 申请请假',myRequests:'我的申请',toApprove:'等待批准',teamBal:'全员假期余额',
-  teamNote:'可用 = 截至今天已赚取、未使用的天数。',menuCal:'📅 日历',menuMine:'🧾 我的假期',menuApprove:'✅ 批准请假',
+  teamNote:'可用 = 截至今天已赚取、未使用的天数。点名字看每一笔请假。',menuCal:'📅 日历',menuMine:'🧾 我的假期',menuApprove:'✅ 批准请假',
   menuTeam:'👥 全员余额',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
   types:{LEAVE:'年假/公假',SL:'病假',HL:'住院假',ML:'产假',PL:'陪产假',UL:'无薪假'},
   status:{pending:'等待批准',approved:'已批准',rejected:'不批准',cancelled:'已取消'},
@@ -200,11 +215,11 @@ const T = {
   cancel:'取消申请',cancelled:'已取消',approve:'批准',reject:'不批准',rejectWhy:'不批准原因 (可不填)',
   approved:'已批准',none:'没有等待批准的申请',viewMC:'看 MC',hasLeft:'目前可用',
   confirm:'确定',back:'返回',offline:'没有网络，请稍后再试',loginErr:'编号或密码不对',
-  who:'员工',leaveCol:'年假+公假',sickCol:'病假',pastSick:'病假可以补申请过去的日期'},
- en:{tagline:'Leave · Calendar',staffId:'Staff ID',pin:'PIN (6 digits)',login:'Log in',today:'Today',
+  who:'员工',usedTotal:'已用',leaveCol:'年假+公假',sickCol:'病假',pastSick:'病假可以补申请过去的日期'},
+ en:{lgBold:'bold, shown first',lgLeave:'approved leave',lgRest:'rest day',lgBlank:'blank = usual shift',tabCal:'📅 Calendar',tabRoster:'🗓 Roster',rotate:'↻ Turn the phone sideways to see the whole month',rEdit:'Tap a box to change the roster. Blank = usual shift.',rSave:'Save',rClear:'Clear (use automatic)',rAuto:'automatic',closed2:'Shop closed',tagline:'Leave · Calendar',staffId:'Staff ID',pin:'PIN (6 digits)',login:'Log in',today:'Today',
   lgMine:'My leave',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
   applyBtn:'＋ Apply for leave',myRequests:'My requests',toApprove:'Waiting for approval',teamBal:'Team leave balance',
-  teamNote:'Available = days earned up to today and not yet used.',menuCal:'📅 Calendar',menuMine:'🧾 My leave',menuApprove:'✅ Approve leave',
+  teamNote:'Available = days earned up to today and not yet used. Tap a name to see every leave.',menuCal:'📅 Calendar',menuMine:'🧾 My leave',menuApprove:'✅ Approve leave',
   menuTeam:'👥 Team balance',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   types:{LEAVE:'Annual / replacement',SL:'Sick',HL:'Hospitalisation',ML:'Maternity',PL:'Paternity',UL:'Unpaid'},
   status:{pending:'Waiting',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'},
@@ -216,7 +231,7 @@ const T = {
   cancel:'Cancel request',cancelled:'Cancelled',approve:'Approve',reject:'Reject',rejectWhy:'Reason for rejecting (optional)',
   approved:'Approved',none:'Nothing waiting for approval',viewMC:'View MC',hasLeft:'Available now',
   confirm:'OK',back:'Back',offline:'No connection – try again',loginErr:'Wrong ID or PIN',
-  who:'Staff',leaveCol:'Annual+repl.',sickCol:'Sick',pastSick:'Sick leave can be applied for past dates'}
+  who:'Staff',usedTotal:'Used',leaveCol:'Annual+repl.',sickCol:'Sick',pastSick:'Sick leave can be applied for past dates'}
 };
 let lang = localStorage.getItem('xymhr_lang') || 'zh';
 const t = k => T[lang][k];
@@ -251,7 +266,8 @@ const api = DEMO ? makeDemo() : {
     const {data, error} = await sb.from('staff').select('*').eq('user_id', s.user.id).single(); if(error) throw error; return data; },
   async calendar(from, to){ const {data,error} = await sb.rpc('calendar_items',{p_from:from, p_to:to}); if(error) throw error; return data; },
   async balances(staffId){ const {data,error} = await sb.rpc('balances',{p_on:todayISO(), p_staff:staffId||null}); if(error) throw error; return data; },
-  async myRequests(){ const {data,error} = await sb.from('leave_requests').select('*').eq('staff_id', me.id).order('start_date',{ascending:false}).limit(60); if(error) throw error; return data; },
+  async myRequests(){ return this.requestsFor(me.id); },
+  async requestsFor(id){ const {data,error} = await sb.from('leave_requests').select('*').eq('staff_id', id).order('start_date',{ascending:false}).limit(200); if(error) throw error; return data; },
   async pending(){ const {data,error} = await sb.from('leave_requests')
       .select('*, staff:staff!leave_requests_staff_id_fkey(id,nickname,name,code)').eq('status','pending').order('start_date'); if(error) throw error; return data; },
   async pendingCount(){ const {count} = await sb.from('leave_requests').select('id',{count:'exact',head:true}).eq('status','pending'); return count||0; },
@@ -260,6 +276,13 @@ const api = DEMO ? makeDemo() : {
     const {error} = await sb.storage.from('mc').upload(path, blob, {contentType:'image/jpeg'}); if(error) throw error; return path; },
   async docUrl(path){ const {data,error} = await sb.storage.from('mc').createSignedUrl(path, 3600); if(error) throw error; return data.signedUrl; },
   async apply(r){ const {error} = await sb.from('leave_requests').insert({...r, staff_id:me.id, days:0}); if(error) throw error; },
+  async staffList(){ const {data,error} = await sb.from('staff').select('id,short,nickname,color'); if(error) throw error; return data; },
+  async roster(from,to){ const {data,error} = await sb.rpc('roster_month',{p_from:from,p_to:to}); if(error) throw error; return data; },
+  async saveRoster(day, rows){
+    const put = rows.filter(r=>r.text).map(r=>({day, staff_id:r.staff_id, text:r.text, updated_by:me.id, updated_at:new Date().toISOString()}));
+    const del = rows.filter(r=>!r.text).map(r=>r.staff_id);
+    if (put.length){ const {error} = await sb.from('roster_entries').upsert(put,{onConflict:'day,staff_id'}); if(error) throw error; }
+    if (del.length){ const {error} = await sb.from('roster_entries').delete().eq('day',day).in('staff_id',del); if(error) throw error; } },
   async approve(id){ const {error} = await sb.rpc('approve_leave',{p_id:id}); if(error) throw error; },
   async reject(id,note){ const {error} = await sb.rpc('reject_leave',{p_id:id, p_note:note||null}); if(error) throw error; },
   async cancel(id){ const {error} = await sb.rpc('cancel_leave',{p_id:id}); if(error) throw error; }
@@ -296,11 +319,12 @@ $('bLogin').onclick = async ()=>{
 };
 $('inPin').addEventListener('keydown', e=>{ if(e.key==='Enter') $('bLogin').click(); });
 
+async function loadStaff(){ try { for (const x of await api.staffList()) staffColor[x.id] = x.color; } catch(e){} }
 function enterApp(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide');
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
-  setPage('cal'); updateBadge();
+  loadStaff().then(()=>{ setPage('cal'); updateBadge(); });
 }
 
 /* =================== LANGUAGE =================== */
@@ -316,8 +340,8 @@ function toggleLang(){ lang = lang==='zh' ? 'en' : 'zh'; localStorage.setItem('x
 function setPage(p){
   page = p;
   for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team']]) $(id).classList.toggle('hide', k!==p);
-  $('hTitle').textContent = {cal:'XYM HR', mine:t('menuMine').slice(3), approve:t('menuApprove').slice(2), team:t('menuTeam').slice(3)}[p];
-  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam();
+  $('hTitle').textContent = {cal:'XYM HR', roster:'XYM HR', mine:t('menuMine').slice(3), approve:t('menuApprove').slice(2), team:t('menuTeam').slice(3)}[p];
+  if (p==='cal') { $('bApply').classList.toggle('hide', ['owner','viewer'].includes(me.role)); renderMonth(); } if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam();
   window.scrollTo(0,0);
 }
 function openMenu(){
@@ -336,6 +360,8 @@ async function updateBadge(){
   if (me?.role!=='owner') { $('hBadge').innerHTML=''; return; }
   try { pendingCount = await api.pendingCount(); } catch(e){}
   $('hBadge').innerHTML = pendingCount ? `<span class="badge">${pendingCount}</span>` : '';
+  $('pendBanner').classList.toggle('hide', !pendingCount);
+  $('pendBanner').textContent = lang==='zh' ? `🔔 有 ${pendingCount} 个请假申请等你批准 ›` : `🔔 ${pendingCount} leave request(s) waiting for you ›`;
 }
 async function refresh(quiet){ monthCache = {}; updateBadge(); setPage(page); if(!quiet) toast(lang==='zh'?'已更新 ✓':'Updated ✓',1200); }
 
@@ -353,11 +379,11 @@ async function renderMonth(){
   $('mTitle').textContent = lang==='zh' ? `${first.getFullYear()}年${first.getMonth()+1}月` : first.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   $('bPrev').disabled = viewMonth <= L.min; $('bNext').disabled = viewMonth >= L.max;
   const key = iso(first);
-  drawGrid(monthCache[key] || [], start, end, first);
+  if (monthCache[key]) { rosterCache = monthCache[key]; drawRoster(); }
   try {
-    const items = await api.calendar(iso(start), iso(end));
-    monthCache[key] = items;
-    if (iso(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)) === key) drawGrid(items, start, end, first);
+    const [ros, cal] = await Promise.all([api.roster(iso(start), iso(end)), api.calendar(iso(start), iso(end))]);
+    monthCache[key] = {ros, cal, start, end, first};
+    if (iso(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)) === key) { rosterCache = monthCache[key]; drawRoster(); }
   } catch(e){ toast(errMsg(e)); }
 }
 function byDay(items){ const m = {}; for (const it of items) (m[it.day] ||= []).push(it); return m; }
@@ -385,18 +411,87 @@ function drawGrid(items, start, end, first){
     if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) moveMonth(dx<0?1:-1); x0=null; }, {passive:true}); })();
 
 function openDay(k){
-  const list = (monthCache[iso(new Date(viewMonth.getFullYear(), viewMonth.getMonth(),1))]||[]).filter(x=>x.day===k);
-  let body = '';
+  const {ros=[], cal=[]} = rosterCache || {};
+  const list = cal.filter(x=>x.day===k); let body = '';
   for (const x of list) {
     if (x.kind==='holiday') body += `<div class="item">🎉 <div><b>${esc(lang==='zh'?(x.label_zh||x.label):x.label)}</b><div class="k">${t('holiday')}</div></div></div>`;
     if (x.kind==='closure') body += `<div class="item">🔒 <div><b>${t('closedDay')}</b></div></div>`;
   }
-  for (const x of list.filter(x=>x.kind==='leave')) body += `<div class="item">${x.mine?'🟢':'👤'} <div style="flex:1"><b>${esc(x.who)}</b>
-     <div class="k">${t('types')[x.type]||x.type}${x.half?' · '+(x.half==='AM'?t('am'):t('pm')):''}</div></div><span class="st ${x.status}">${t('status')[x.status]}</span></div>`;
+  const lines = ros.filter(r=>r.day===k);
+  if (lines.length) body += `<div class="card">` + lines.map(r=>{ const lv = list.find(x=>x.kind==='leave' && x.staff_id===r.staff_id && (x.status==='approved' || me.role==='owner' || x.staff_id===me.id));
+      const txt = lv ? `${t('types')[lv.type]||lv.type}${lv.half?' · '+(lv.half==='AM'?t('am'):t('pm')):''} · <span class="st ${lv.status}">${t('status')[lv.status]}</span>` : esc(r.text || (lang==='zh'?'平常的班':'usual shift'));
+      return `<div class="split" style="padding:4px 0"><b style="color:${staffColor[r.staff_id]||'inherit'}">${esc(r.short)}</b><span>${txt}</span></div>`; }).join('') + `</div>`;
   if (!body) body = `<div class="note">${t('noItems')}</div>`;
   const canApply = me.role!=='owner' && me.role!=='viewer';
   sheet(`<h3>${fmtD(k)} · ${t('wk')[(parse(k).getDay()+6)%7]}</h3>${body}
-    ${canApply ? `<button class="btn" onclick="openApply('${k}')">${t('applyHere')}</button>` : ''}`);
+    ${canApply ? `<button class="btn" onclick="openApply('${k}')">${t('applyHere')}</button>` : ''}
+    ${canRoster() ? `<button class="btn ghost" onclick="editRoster('${k}')">✏️ ${lang==='zh'?'改排班':'Edit roster'}</button>` : ''}`);
+}
+
+/* =================== ROSTER (排班) =================== */
+let rosterCache = {}, staffColor = {};
+const canRoster = () => ['owner','supervisor'].includes(me?.role);
+async function renderRoster(){
+  const {first,start,end} = monthBounds(viewMonth);
+  $('rTitle').textContent = lang==='zh' ? `${first.getFullYear()}年${first.getMonth()+1}月` : first.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  $('rEditHint').textContent = canRoster() ? t('rEdit') : '';
+  try {
+    const [ros, cal] = await Promise.all([api.roster(iso(start), iso(end)), api.calendar(iso(start), iso(end))]);
+    rosterCache = {ros, cal, start, end, first}; drawRoster();
+  } catch(e){ toast(errMsg(e)); }
+}
+const isOff = r => /休息|半天|请假|jinjang|增江/i.test(r.text||'') ? 1 : 0;
+function rosLine(r){
+  const col = staffColor[r.staff_id] || 'var(--ink)';
+  const pad = ' '.repeat(r.short.length + 1);
+  const style = `color:${col};${isOff(r)?'font-weight:700':''}`;
+  return `<span class="${me && r.staff_id===me.id ? 'rl-me' : ''}" style="${style}">${esc(r.short)} ${esc(r.text).split(/\s*,\s*/).join('\n'+pad)}</span>`;
+}
+function drawRoster(){
+  const {ros, cal, start, end, first} = rosterCache; const byD = {};
+  for (const r of ros) if (r.text) (byD[r.day] ||= []).push(r);
+  const cl = new Set(cal.filter(x=>x.kind==='closure').map(x=>x.day)); const ph = {}; for (const x of cal) if (x.kind==='holiday') ph[x.day] = lang==='zh'?(x.label_zh||x.label):x.label;
+  const order = ['YV','WX','B']; const wk = lang==='zh' ? ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'] : t('wk');
+  const mName = lang==='zh' ? ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'][first.getMonth()] : first.toLocaleDateString('en-GB',{month:'long'});
+  let h = `<colgroup>${'<col>'.repeat(7)}</colgroup><tr>${wk.map(w=>`<th>${w}</th>`).join('')}</tr>`;
+  for (let w = new Date(start); w <= end; w.setDate(w.getDate()+7)) {
+    let dr = '<tr class="dt">', cr = '<tr class="ct">';
+    for (let i=0;i<7;i++){ const d = new Date(w); d.setDate(w.getDate()+i); const k = iso(d), out = d.getMonth()!==first.getMonth();
+      dr += `<td class="${out?'out':''} ${ph[k]?'ph':''}">${ph[k]?`<span class="rl-ph" style="float:left">${esc(ph[k])}</span>`:''}${d.getDate()}/${d.getMonth()+1}</td>`;
+      if (cl.has(k)) cr += `<td class="cl edit" onclick="openDay('${k}')">${t('closed2')}</td>`;
+      else { const rs = (byD[k]||[]).sort((a,b)=>(isOff(b)-isOff(a)) || (order.indexOf(a.short)-order.indexOf(b.short)));
+        cr += `<td class="edit" onclick="openDay('${k}')">${rs.map(rosLine).join('\n')}</td>`; } }
+    h += dr + '</tr>' + cr + '</tr>';
+  }
+  $('ros').innerHTML = h;
+}
+const ROS_PRESETS = ['休息','请假','Jinjang','10am-7pm','10am-8:30pm','11am-10pm','12pm-10pm','1pm-10pm','10:30am-2:30pm, 6pm-10pm','10:30am-3pm, 6pm-10pm','10am-3pm, 6pm-10pm','10am-3pm, 5pm-10pm','6pm-10pm'];
+// One-tap day patterns (who is off -> how the others cover), by short name
+const ROS_PATTERNS = [
+  {zh:'B 去增江 (周末)', en:'B at Jinjang (weekend)', set:{B:'Jinjang', WX:'10am-3pm, 5pm-10pm', YV:'11am-10pm'}},
+  {zh:'YV 休息', en:'YV rest', set:{YV:'休息', WX:'10:30am-3pm, 6pm-10pm', B:'10am-8:30pm'}},
+  {zh:'B 休息', en:'B rest', set:{B:'休息', WX:'10am-3pm, 6pm-10pm', YV:'12pm-10pm'}},
+  {zh:'WX 半天', en:'WX half day', set:{WX:'6pm-10pm', YV:'12pm-10pm'}},
+  {zh:'平常 (全清)', en:'Usual (clear all)', set:{B:'', WX:'', YV:''}}];
+function editRoster(k){
+  if (!canRoster()) return;
+  const rows = rosterCache.ros.filter(r=>r.day===k);
+  window._rosRows = rows;
+  sheet(`<h3>${fmtD(k)} · ${t('wk')[(parse(k).getDay()+6)%7]}</h3>
+    <div class="note">${lang==='zh'?'一键安排':'One-tap pattern'}</div>
+    <div class="chips">${ROS_PATTERNS.map((p,j)=>`<button class="chip" onclick="applyPattern(${j})">${lang==='zh'?p.zh:p.en}</button>`).join('')}</div>` + rows.map((r,i)=>`
+    <div class="card"><b>${esc(r.short)}</b> ${r.source!=='manual' && r.text ? `<span class="sub">(${t('rAuto')}: ${esc(r.text)})</span>`:''}
+      <input id="ri${i}" data-sid="${r.staff_id}" value="${r.source==='manual'?esc(r.text):''}" placeholder="${esc(r.source!=='manual'&&r.text?r.text:'')}" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;font-size:16px">
+      <div class="chips">${ROS_PRESETS.map(p=>`<button class="chip" style="padding:6px 9px;font-size:13px" onclick="$('ri${i}').value='${p}'">${p}</button>`).join('')}
+        <button class="chip" style="padding:6px 9px;font-size:13px" onclick="$('ri${i}').value=''">✕ ${t('rClear')}</button></div></div>`).join('') +
+    `<button class="btn" id="rsGo" onclick="saveRos('${k}',${rows.length})">${t('rSave')}</button><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
+function applyPattern(j){ const set = ROS_PATTERNS[j].set; (window._rosRows||[]).forEach((r,i)=>{ if (r.short in set) $('ri'+i).value = set[r.short]; }); }
+async function saveRos(k, n){
+  const rows = []; for (let i=0;i<n;i++){ const el=$('ri'+i); rows.push({staff_id:el.dataset.sid, text:el.value.trim()}); }
+  $('rsGo').disabled = true;
+  try { await api.saveRoster(k, rows); closeSheet(); toast(lang==='zh'?'已保存 ✓':'Saved ✓'); monthCache={}; renderMonth(); }
+  catch(e){ toast(errMsg(e)); $('rsGo').disabled = false; }
 }
 
 /* =================== APPLY =================== */
@@ -511,8 +606,20 @@ async function renderTeam(){
     const b = await api.balances(); const ids = [...new Set(b.map(r=>r.staff_id))];
     $('teamTbl').innerHTML = `<tr><th>${t('who')}</th><th>${t('leaveCol')}</th><th>${t('sickCol')}</th></tr>` +
       ids.map(id=>{ const rs = b.filter(r=>r.staff_id===id); const y = parse(todayISO()).getFullYear();
-        return `<tr><td>${esc(rs[0].who)}</td><td><b>${num(sumLeave(rs))}</b></td><td>${num(rs.filter(r=>r.bucket==='SL'&&r.leave_year===y).reduce((a,r)=>a+Number(r.avail_days),0))}</td></tr>`; }).join('');
+        return `<tr onclick="openHistory('${id}','${esc(rs[0].who)}')" style="cursor:pointer"><td>${esc(rs[0].who)} ›</td><td><b>${num(sumLeave(rs))}</b></td><td>${num(rs.filter(r=>r.bucket==='SL'&&r.leave_year===y).reduce((a,r)=>a+Number(r.avail_days),0))}</td></tr>`; }).join('');
   } catch(e){ $('teamTbl').innerHTML = `<tr><td>${esc(errMsg(e))}</td></tr>`; }
+}
+
+async function openHistory(id, name){
+  sheet(`<h3>${name}</h3><div id="hist">…</div><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+  try {
+    const list = await api.requestsFor(id); const used = {};
+    for (const r of list) if (r.status==='approved') { const y = r.start_date.slice(0,4); used[y] = (used[y]||0) + Number(r.days); }
+    $('hist').innerHTML = Object.keys(used).sort().reverse().map(y=>`<div class="sub">${y}: ${t('usedTotal')} <b>${num(used[y])}</b> ${t('days')}</div>`).join('') +
+      list.map(r=>`<div class="item"><div style="flex:1"><b>${fmtRange(r.start_date,r.end_date)}</b> <span class="sub">${r.start_date.slice(0,4)}</span>
+        <div class="k">${t('types')[r.type]}${r.half?' · '+(r.half==='AM'?t('am'):t('pm')):''} · ${num(r.days)} ${t('days')}${r.reason?' · '+esc(r.reason):''}</div></div>
+        <span class="st ${r.status}">${t('status')[r.status]}</span></div>`).join('') || '<div class="note">–</div>';
+  } catch(e){ $('hist').textContent = errMsg(e); }
 }
 
 /* =================== SHEET =================== */
@@ -536,7 +643,7 @@ function makeDemo(){
     {id:3,staff_id:'w',type:'LEAVE',start_date:'2026-12-11',end_date:'2026-12-11',half:null,days:1,status:'approved'},
     {id:4,staff_id:'w',type:'LEAVE',start_date:'2027-02-03',end_date:'2027-02-05',half:null,days:3,status:'pending',reason:'Balik kampung'},
     {id:5,staff_id:'b',type:'SL',start_date:'2026-12-09',end_date:'2026-12-09',half:'PM',days:.5,status:'pending'}];
-  let who = null, nid = 6;
+  let who = null, nid = 6; const man = {'2026-12-07b':'10am-8:30pm','2026-12-07w':'10:30am-3pm, 6pm-10pm','2026-12-07y':'休息','2026-12-05b':'Jinjang','2026-12-08b':'休息','2026-12-08y':'12pm-10pm','2026-12-08w':'10am-3pm, 6pm-10pm'};
   const nick = id => staff.find(s=>s.id===id).nickname;
   return {
     async init(){}, async session(){ return who; },
@@ -547,17 +654,25 @@ function makeDemo(){
       for (const [d,[en,zh]] of Object.entries(ph)) if (d>=from&&d<=to) out.push({day:d,kind:'holiday',label:en,label_zh:zh});
       for (const r of reqs.filter(r=>['pending','approved'].includes(r.status)))
         for (let d=parse(r.start_date); d<=parse(r.end_date); d.setDate(d.getDate()+1)) { const k=iso(d); if(k>=from&&k<=to&&!closures.includes(k)&&!ph[k])
-          out.push({day:k,kind:'leave',who:nick(r.staff_id),type:r.type,status:r.status,half:r.half,request_id:r.id,mine:r.staff_id===who.id}); }
+          out.push({day:k,kind:'leave',staff_id:r.staff_id,who:nick(r.staff_id),type:r.type,status:r.status,half:r.half,request_id:r.id,mine:r.staff_id===who.id}); }
       return out; },
     async balances(id){ return staff.filter(s=>s.role!=='owner' && (!id||s.id===id)).flatMap(s=>[
       {staff_id:s.id,who:s.nickname,leave_year:2026,bucket:'AL',avail_days:2},{staff_id:s.id,who:s.nickname,leave_year:2027,bucket:'RL',avail_days:0},
       {staff_id:s.id,who:s.nickname,leave_year:2027,bucket:'AL',avail_days:12},{staff_id:s.id,who:s.nickname,leave_year:2027,bucket:'SL',avail_days:18}]); },
-    async myRequests(){ return reqs.filter(r=>r.staff_id===who.id).slice().reverse(); },
+    async myRequests(){ return this.requestsFor(who.id); },
+    async requestsFor(id){ return reqs.filter(r=>r.staff_id===id).slice().reverse(); },
     async pending(){ return reqs.filter(r=>r.status==='pending').map(r=>({...r, staff:staff.find(s=>s.id===r.staff_id)})); },
     async pendingCount(){ return reqs.filter(r=>r.status==='pending').length; },
     async preview(s,e,h){ if(h) return .5; let n=0; for(let d=parse(s); d<=parse(e); d.setDate(d.getDate()+1)) { const k=iso(d); if(!closures.includes(k)&&!ph[k]) n++; } return n; },
     async upload(){ return 'demo.jpg'; }, async docUrl(){ return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#eee"/><text x="150" y="105" text-anchor="middle" font-size="20">MC photo</text></svg>'); },
     async apply(r){ reqs.push({...r,id:nid++,staff_id:who.id,days:await this.preview(r.start_date,r.end_date,r.half),status:'pending'}); },
+    async staffList(){ return [{id:'b',color:'#1E5AA8'},{id:'y',color:'#2E7D32'},{id:'w',color:'#C62828'}]; },
+    async roster(from,to){ const out=[]; const sh={b:'B',y:'YV',w:'WX'};
+      for (let d=parse(from); d<=parse(to); d.setDate(d.getDate()+1)) { const k=iso(d);
+        for (const id of ['b','y','w']) { let text = man[k+id] || null, source='manual';
+          if (!text) { const r = reqs.find(r=>r.staff_id===id && r.status==='approved' && k>=r.start_date && k<=r.end_date); if (r) { text='请假'; source='leave'; } }
+          out.push({day:k, staff_id:id, short:sh[id], text, source}); } } return out; },
+    async saveRoster(day, rows){ for (const r of rows) { if (r.text) man[day+r.staff_id]=r.text; else delete man[day+r.staff_id]; } },
     async approve(id){ reqs.find(r=>r.id===id).status='approved'; }, async reject(id,n){ Object.assign(reqs.find(r=>r.id===id),{status:'rejected',decision_note:n}); },
     async cancel(id){ reqs.find(r=>r.id===id).status='cancelled'; }
   };
