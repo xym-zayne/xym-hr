@@ -179,6 +179,10 @@ body.rot #vApp{position:fixed;top:0;left:100vw;width:100vh;height:100vw;overflow
 body.rot header{position:static}
 .rotb{border:0;background:#fff;border-radius:12px;height:40px;padding:0 11px;color:var(--red);font-size:13.5px;font-weight:700;box-shadow:var(--shadow);white-space:nowrap}
 body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
+@media (display-mode:standalone){
+  header{padding-top:max(calc(env(safe-area-inset-top) + 10px), 40px)}
+  body.landsm header{padding-top:max(calc(env(safe-area-inset-top) + 5px), 30px)}
+  #vLogin .login{padding-top:max(calc(env(safe-area-inset-top) + 9vh), calc(9vh + 30px))} }
 .demo{background:#F2C14E;color:#2B2320;text-align:center;font-size:12px;padding:3px}
 .empty{text-align:center;color:var(--quiet);padding:30px 10px}
 .empty div{font-size:36px;margin-bottom:6px}
@@ -259,7 +263,7 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v10';
+const APP_VERSION   = 'hr-v11';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
