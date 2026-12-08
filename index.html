@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#7A1F1F">
+<title>XYM HR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--red:#7A1F1F;--red2:#A63A3A;--beige:#F5EBDC;--beige2:#EFE2CC;--ink:#2B2320;--quiet:#7C6F66;--line:#E3D6C3;--green:#2E7D4F;--amber:#B7791F;--bg:#FFFBF5;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.hide{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0;flex:1;font-weight:600;text-align:center}
+.hbtn{background:transparent;border:0;color:#fff;padding:6px 8px;border-radius:8px;font-size:15px;min-width:36px}
+.hbtn:active{background:rgba(255,255,255,.15)}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#F2C14E;color:#2B2320;font-size:12px;font-weight:700;margin-left:2px}
+main{padding:10px 10px 90px;max-width:560px;margin:0 auto}
+/* login */
+.login{max-width:360px;margin:12vh auto 0;padding:24px;text-align:center}
+.login h2{color:var(--red);margin:6px 0 2px;font-size:26px}
+.login p{color:var(--quiet);margin:0 0 20px}
+.field{display:block;text-align:left;margin:12px 0}
+.field span{display:block;font-size:13px;color:var(--quiet);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:17px}
+.btn{display:block;width:100%;padding:13px;border:0;border-radius:12px;background:var(--red);color:#fff;font-size:17px;font-weight:600;margin-top:14px}
+.btn:disabled{opacity:.5}
+.btn.ghost{background:#fff;color:var(--red);border:1px solid var(--red)}
+.btn.green{background:var(--green)}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.err{color:#B00020;font-size:14px;min-height:20px;margin-top:8px}
+/* month nav */
+.mnav{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 8px}
+.mnav .t{font-size:20px;font-weight:700;color:var(--red)}
+.navb{border:1px solid var(--line);background:#fff;border-radius:10px;width:42px;height:38px;font-size:20px;color:var(--red)}
+.navb:disabled{opacity:.3}
+.today-b{border:1px solid var(--line);background:#fff;border-radius:10px;height:38px;padding:0 10px;color:var(--red);font-size:14px}
+/* calendar */
+.cal{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:pan-y}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);background:var(--beige);font-size:12px;color:var(--quiet);text-align:center;padding:6px 0}
+.wk div:nth-child(7),.wk div:nth-child(6){color:var(--red2)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.cell{min-height:78px;border-top:1px solid var(--line);border-right:1px solid var(--line);padding:3px 3px 4px;position:relative;overflow:hidden}
+.cell:nth-child(7n){border-right:0}
+.cell.out{background:#FAF6F0;color:#C9BDB0}
+.cell.closed{background:repeating-linear-gradient(135deg,#F1ECE6,#F1ECE6 6px,#E9E2DA 6px,#E9E2DA 12px)}
+.cell.today .dn{background:var(--red);color:#fff;border-radius:50%}
+.dn{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.cell.ph .dn{color:var(--red2)}
+.cell.today.ph .dn{color:#fff}
+.tag{display:block;font-size:10.5px;line-height:1.25;margin-top:2px;padding:1px 3px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag.ph{background:#FBE3E3;color:var(--red)}
+.tag.cl{background:#E0D8CF;color:#5A4E45}
+.tag.lv{background:#E6F2EA;color:#1F5C3A}
+.tag.lv.mine{background:var(--green);color:#fff}
+.tag.lv.pend{background:#fff;color:var(--amber);border:1px dashed var(--amber)}
+.tag.lv.mine.pend{background:#FFF4E0}
+.more{font-size:10.5px;color:var(--quiet);margin-top:1px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--quiet);margin:10px 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+/* sheets */
+.veil{position:fixed;inset:0;background:rgba(30,20,15,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.sheet h3{margin:4px 0 10px;font-size:19px;color:var(--red)}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 8px}
+.item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0}
+.item .k{font-size:13px;color:var(--quiet)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.chip{padding:9px 12px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:15px}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.note{font-size:14px;color:var(--quiet);margin:8px 0}
+.count{background:var(--beige);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:15px}
+.count b{color:var(--red);font-size:18px}
+/* cards */
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.card h4{margin:0 0 6px;font-size:16px}
+.big{font-size:34px;font-weight:700;color:var(--red);line-height:1.1}
+.sub{font-size:13px;color:var(--quiet)}
+.st{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;font-weight:600}
+.st.pending{background:#FFF4E0;color:var(--amber)}
+.st.approved{background:#E6F2EA;color:var(--green)}
+.st.rejected{background:#FBE3E3;color:#B00020}
+.st.cancelled{background:#EEE;color:#777}
+.split{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.small-btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 10px;font-size:14px;color:var(--red)}
+table.bal{width:100%;border-collapse:collapse;font-size:14px}
+table.bal th,table.bal td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+table.bal th:first-child,table.bal td:first-child{text-align:left}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#2B2320;color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;z-index:40;max-width:90vw;text-align:center}
+.menu a{display:block;padding:14px 6px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:17px}
+.menu a.red{color:#B00020}
+.demo{background:#F2C14E;color:#2B2320;text-align:center;font-size:12px;padding:3px}
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo hide">DEMO – sample data, nothing is saved</div>
+
+<!-- LOGIN -->
+<section id="vLogin" class="login hide">
+  <div style="font-size:44px">🐱🍜</div>
+  <h2>XYM HR</h2>
+  <p data-t="tagline"></p>
+  <label class="field"><span data-t="staffId"></span>
+    <input id="inCode" autocomplete="username" autocapitalize="characters" placeholder="XYM0001"></label>
+  <label class="field"><span data-t="pin"></span>
+    <input id="inPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"></label>
+  <button class="btn" id="bLogin" data-t="login"></button>
+  <div class="err" id="loginErr"></div>
+  <button class="small-btn" style="margin-top:18px" onclick="toggleLang()">中文 / English</button>
+</section>
+
+<!-- APP -->
+<div id="vApp" class="hide">
+  <header>
+    <button class="hbtn" onclick="openMenu()" aria-label="menu">☰<span id="hBadge"></span></button>
+    <h1 id="hTitle">XYM HR</h1>
+    <button class="hbtn" onclick="refresh()" aria-label="refresh">⟳</button>
+    <button class="hbtn" onclick="toggleLang()" id="hLang">EN</button>
+  </header>
+  <main>
+    <!-- calendar -->
+    <section id="pCal">
+      <div class="mnav">
+        <button class="navb" id="bPrev" onclick="moveMonth(-1)">‹</button>
+        <div class="t" id="mTitle"></div>
+        <div class="row" style="flex:0 0 auto;gap:6px">
+          <button class="today-b" onclick="goToday()" data-t="today"></button>
+          <button class="navb" id="bNext" onclick="moveMonth(1)">›</button>
+        </div>
+      </div>
+      <div class="cal" id="cal">
+        <div class="wk" id="wk"></div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--green)"></i><span data-t="lgMine"></span></span>
+        <span><i style="background:#E6F2EA"></i><span data-t="lgOthers"></span></span>
+        <span><i style="border:1px dashed var(--amber)"></i><span data-t="lgPending"></span></span>
+        <span><i style="background:#FBE3E3"></i><span data-t="lgPH"></span></span>
+        <span><i style="background:#E0D8CF"></i><span data-t="lgClosed"></span></span>
+      </div>
+      <button class="btn" onclick="openApply()" data-t="applyBtn"></button>
+    </section>
+
+    <!-- my leave -->
+    <section id="pMine" class="hide">
+      <div class="card" id="myBal"></div>
+      <h3 style="color:var(--red);margin:16px 4px 4px" data-t="myRequests"></h3>
+      <div id="myList"></div>
+    </section>
+
+    <!-- approvals (owner) -->
+    <section id="pApprove" class="hide">
+      <h3 style="color:var(--red);margin:6px 4px" data-t="toApprove"></h3>
+      <div id="apList"></div>
+    </section>
+
+    <!-- all balances (managers) -->
+    <section id="pTeam" class="hide">
+      <h3 style="color:var(--red);margin:6px 4px" data-t="teamBal"></h3>
+      <div class="card"><table class="bal" id="teamTbl"></table></div>
+      <div class="note" data-t="teamNote"></div>
+    </section>
+  </main>
+</div>
+
+<div id="sheetHost"></div>
+<div id="toastHost"></div>
+
+<script>
+/* =================== SETTINGS (fill in after creating the Supabase project) =================== */
+const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';   // publishable key (public, safe in the page)
+const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
+const APP_VERSION   = 'hr-v1';
+const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
+/* ============================================================================================ */
+
+const DEMO = !SUPABASE_URL || new URLSearchParams(location.search).has('demo');
+let sb = null;
+const T = {
+ zh:{tagline:'请假 · 日历',staffId:'员工编号',pin:'密码 (6位数字)',login:'登入',today:'今天',
+  lgMine:'我的假',lgOthers:'同事请假',lgPending:'等待批准',lgPH:'公共假期',lgClosed:'店休',
+  applyBtn:'＋ 申请请假',myRequests:'我的申请',toApprove:'等待批准',teamBal:'全员假期余额',
+  teamNote:'可用 = 截至今天已赚取、未使用的天数。',menuCal:'📅 日历',menuMine:'🧾 我的假期',menuApprove:'✅ 批准请假',
+  menuTeam:'👥 全员余额',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
+  types:{LEAVE:'年假/公假',SL:'病假',HL:'住院假',ML:'产假',PL:'陪产假',UL:'无薪假'},
+  status:{pending:'等待批准',approved:'已批准',rejected:'不批准',cancelled:'已取消'},
+  apply:'申请请假',type:'假期种类',from:'开始日期',to:'结束日期',halfDay:'半天',full:'全天',am:'上午',pm:'下午',
+  reason:'原因 (可不填)',mc:'MC 照片 (病假需要)',submit:'提交申请',counts:'这次算',days:'天',
+  avail:'可用年假/公假',availNow:'现在可用',submitted:'已提交，等待老板批准',
+  noItems:'这天没有记录',applyHere:'这天请假',closedDay:'店休',holiday:'公共假期',
+  leaveAvail:'年假 + 公假 可用',sickLeft:'病假剩余',fromLast:'去年剩余 (3月31日前用完)',rl:'公假 (已赚取)',al:'年假',cf:'带过来的假',
+  cancel:'取消申请',cancelled:'已取消',approve:'批准',reject:'不批准',rejectWhy:'不批准原因 (可不填)',
+  approved:'已批准',none:'没有等待批准的申请',viewMC:'看 MC',hasLeft:'目前可用',
+  confirm:'确定',back:'返回',offline:'没有网络，请稍后再试',loginErr:'编号或密码不对',
+  who:'员工',leaveCol:'年假+公假',sickCol:'病假',pastSick:'病假可以补申请过去的日期'},
+ en:{tagline:'Leave · Calendar',staffId:'Staff ID',pin:'PIN (6 digits)',login:'Log in',today:'Today',
+  lgMine:'My leave',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
+  applyBtn:'＋ Apply for leave',myRequests:'My requests',toApprove:'Waiting for approval',teamBal:'Team leave balance',
+  teamNote:'Available = days earned up to today and not yet used.',menuCal:'📅 Calendar',menuMine:'🧾 My leave',menuApprove:'✅ Approve leave',
+  menuTeam:'👥 Team balance',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  types:{LEAVE:'Annual / replacement',SL:'Sick',HL:'Hospitalisation',ML:'Maternity',PL:'Paternity',UL:'Unpaid'},
+  status:{pending:'Waiting',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'},
+  apply:'Apply for leave',type:'Type of leave',from:'From',to:'To',halfDay:'Half day',full:'Full day',am:'Morning',pm:'Afternoon',
+  reason:'Reason (optional)',mc:'MC photo (needed for sick leave)',submit:'Send request',counts:'This counts as',days:'day(s)',
+  avail:'Annual + replacement available',availNow:'available now',submitted:'Sent – waiting for the boss to approve',
+  noItems:'Nothing on this day',applyHere:'Apply for leave on this day',closedDay:'Shop closed',holiday:'Public holiday',
+  leaveAvail:'Annual + replacement available',sickLeft:'Sick leave left',fromLast:'Last year (use by 31 Mar)',rl:'Replacement (earned)',al:'Annual',cf:'Carried over',
+  cancel:'Cancel request',cancelled:'Cancelled',approve:'Approve',reject:'Reject',rejectWhy:'Reason for rejecting (optional)',
+  approved:'Approved',none:'Nothing waiting for approval',viewMC:'View MC',hasLeft:'Available now',
+  confirm:'OK',back:'Back',offline:'No connection – try again',loginErr:'Wrong ID or PIN',
+  who:'Staff',leaveCol:'Annual+repl.',sickCol:'Sick',pastSick:'Sick leave can be applied for past dates'}
+};
+let lang = localStorage.getItem('xymhr_lang') || 'zh';
+const t = k => T[lang][k];
+let me = null, viewMonth = null, monthCache = {}, page = 'cal', pendingCount = 0;
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const todayISO = () => { const n = new Date(Date.now() + (8*60 + new Date().getTimezoneOffset())*60000); return iso(n); };
+const fmtD = s => { const d = parse(s); return lang==='zh' ? `${d.getMonth()+1}月${d.getDate()}日` : d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}); };
+const fmtRange = (a,b) => a===b ? fmtD(a) : `${fmtD(a)} – ${fmtD(b)}`;
+const num = x => { const v = Math.round(Number(x||0)*10)/10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg, ms=2600){ const h=$('toastHost'); h.innerHTML=`<div class="toast">${esc(msg)}</div>`; clearTimeout(toast._t); toast._t=setTimeout(()=>h.innerHTML='',ms); }
+function errMsg(e){ const m = e?.message || String(e); return /fetch|network/i.test(m) ? t('offline') : m; }
+
+/* =================== DATA LAYER =================== */
+const api = DEMO ? makeDemo() : {
+  async init(){
+    await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {auth:{persistSession:true, autoRefreshToken:true}});
+  },
+  async session(){ const {data} = await sb.auth.getSession(); return data.session; },
+  async login(code, pin){
+    const {error} = await sb.auth.signInWithPassword({email:`${code.trim().toLowerCase()}@${LOGIN_DOMAIN}`, password:pin});
+    if (error) throw new Error(t('loginErr'));
+  },
+  async logout(){ await sb.auth.signOut(); },
+  async me(){ const s = await this.session(); if(!s) return null;
+    const {data, error} = await sb.from('staff').select('*').eq('user_id', s.user.id).single(); if(error) throw error; return data; },
+  async calendar(from, to){ const {data,error} = await sb.rpc('calendar_items',{p_from:from, p_to:to}); if(error) throw error; return data; },
+  async balances(staffId){ const {data,error} = await sb.rpc('balances',{p_on:todayISO(), p_staff:staffId||null}); if(error) throw error; return data; },
+  async myRequests(){ const {data,error} = await sb.from('leave_requests').select('*').eq('staff_id', me.id).order('start_date',{ascending:false}).limit(60); if(error) throw error; return data; },
+  async pending(){ const {data,error} = await sb.from('leave_requests')
+      .select('*, staff:staff!leave_requests_staff_id_fkey(id,nickname,name,code)').eq('status','pending').order('start_date'); if(error) throw error; return data; },
+  async pendingCount(){ const {count} = await sb.from('leave_requests').select('id',{count:'exact',head:true}).eq('status','pending'); return count||0; },
+  async preview(from,to,half){ const {data,error} = await sb.rpc('preview_days',{p_start:from,p_end:to,p_half:half||null}); if(error) throw error; return data; },
+  async upload(file){ const blob = await shrink(file); const path = `${me.id}/${Date.now()}.jpg`;
+    const {error} = await sb.storage.from('mc').upload(path, blob, {contentType:'image/jpeg'}); if(error) throw error; return path; },
+  async docUrl(path){ const {data,error} = await sb.storage.from('mc').createSignedUrl(path, 3600); if(error) throw error; return data.signedUrl; },
+  async apply(r){ const {error} = await sb.from('leave_requests').insert({...r, staff_id:me.id, days:0}); if(error) throw error; },
+  async approve(id){ const {error} = await sb.rpc('approve_leave',{p_id:id}); if(error) throw error; },
+  async reject(id,note){ const {error} = await sb.rpc('reject_leave',{p_id:id, p_note:note||null}); if(error) throw error; },
+  async cancel(id){ const {error} = await sb.rpc('cancel_leave',{p_id:id}); if(error) throw error; }
+};
+function loadScript(src){ return new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>no(new Error(t('offline'))); document.head.appendChild(s); }); }
+async function shrink(file){
+  const img = await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(file); });
+  const k = Math.min(1, 1400/Math.max(img.width,img.height)); const c=document.createElement('canvas');
+  c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.72));
+}
+
+/* =================== START =================== */
+(async function start(){
+  applyLang();
+  if (DEMO) $('demoBar').classList.remove('hide');
+  try { await api.init(); } catch(e){ toast(errMsg(e)); }
+  try { me = await api.me(); } catch(e){ me = null; }
+  if (me) enterApp(); else showLogin();
+  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && me) refresh(true); });
+})();
+
+function showLogin(){ $('vApp').classList.add('hide'); $('vLogin').classList.remove('hide');
+  $('inCode').value = localStorage.getItem('xymhr_code') || 'XYM'; }
+$('bLogin').onclick = async ()=>{
+  const code = $('inCode').value.trim().toUpperCase(), pin = $('inPin').value.trim();
+  $('loginErr').textContent = '';
+  if (!code || pin.length < 6){ $('loginErr').textContent = t('loginErr'); return; }
+  $('bLogin').disabled = true;
+  try { await api.login(code, pin); me = await api.me(); localStorage.setItem('xymhr_code', code); $('inPin').value=''; enterApp(); }
+  catch(e){ $('loginErr').textContent = errMsg(e); }
+  $('bLogin').disabled = false;
+};
+$('inPin').addEventListener('keydown', e=>{ if(e.key==='Enter') $('bLogin').click(); });
+
+function enterApp(){
+  $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide');
+  if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
+  const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  setPage('cal'); updateBadge();
+}
+
+/* =================== LANGUAGE =================== */
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+  $('hLang') && ($('hLang').textContent = lang==='zh' ? 'EN' : '中');
+  $('wk').innerHTML = t('wk').map(w=>`<div>${w}</div>`).join('');
+}
+function toggleLang(){ lang = lang==='zh' ? 'en' : 'zh'; localStorage.setItem('xymhr_lang', lang); applyLang(); if (me) setPage(page); }
+
+/* =================== PAGES & MENU =================== */
+function setPage(p){
+  page = p;
+  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team']]) $(id).classList.toggle('hide', k!==p);
+  $('hTitle').textContent = {cal:'XYM HR', mine:t('menuMine').slice(3), approve:t('menuApprove').slice(2), team:t('menuTeam').slice(3)}[p];
+  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam();
+  window.scrollTo(0,0);
+}
+function openMenu(){
+  const owner = me.role==='owner', mgr = ['owner','supervisor','viewer'].includes(me.role);
+  sheet(`<div class="split"><div><b>${esc(me.nickname||me.name)}</b><div class="sub">${esc(me.code)} · ${APP_VERSION}</div></div></div>
+   <div class="menu">
+    <a href="#" onclick="closeSheet();setPage('cal');return false">${t('menuCal')}</a>
+    ${me.role!=='owner' ? `<a href="#" onclick="closeSheet();setPage('mine');return false">${t('menuMine')}</a>` : ''}
+    ${owner ? `<a href="#" onclick="closeSheet();setPage('approve');return false">${t('menuApprove')} ${pendingCount?`<span class="badge">${pendingCount}</span>`:''}</a>` : ''}
+    ${mgr ? `<a href="#" onclick="closeSheet();setPage('team');return false">${t('menuTeam')}</a>` : ''}
+    <a href="#" class="red" onclick="logout();return false">${t('menuLogout')}</a>
+   </div>`);
+}
+async function logout(){ closeSheet(); await api.logout(); me=null; monthCache={}; showLogin(); }
+async function updateBadge(){
+  if (me?.role!=='owner') { $('hBadge').innerHTML=''; return; }
+  try { pendingCount = await api.pendingCount(); } catch(e){}
+  $('hBadge').innerHTML = pendingCount ? `<span class="badge">${pendingCount}</span>` : '';
+}
+async function refresh(quiet){ monthCache = {}; updateBadge(); setPage(page); if(!quiet) toast(lang==='zh'?'已更新 ✓':'Updated ✓',1200); }
+
+/* =================== CALENDAR =================== */
+function monthBounds(m){ const first = new Date(m.getFullYear(), m.getMonth(), 1); const last = new Date(m.getFullYear(), m.getMonth()+1, 0);
+  const start = new Date(first); start.setDate(first.getDate() - ((first.getDay()+6)%7));
+  const end = new Date(last); end.setDate(last.getDate() + (6 - (last.getDay()+6)%7)); return {first,last,start,end}; }
+function limits(){ const d = parse(todayISO()); return { min:new Date(d.getFullYear(), d.getMonth()-MONTHS_BACK, 1), max:new Date(d.getFullYear(), d.getMonth()+MONTHS_AHEAD, 1) }; }
+function moveMonth(n){ const L = limits(); const m = new Date(viewMonth.getFullYear(), viewMonth.getMonth()+n, 1);
+  if (m < L.min || m > L.max) return; viewMonth = m; renderMonth(); }
+function goToday(){ const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderMonth(); }
+
+async function renderMonth(){
+  const {first,start,end} = monthBounds(viewMonth); const L = limits();
+  $('mTitle').textContent = lang==='zh' ? `${first.getFullYear()}年${first.getMonth()+1}月` : first.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  $('bPrev').disabled = viewMonth <= L.min; $('bNext').disabled = viewMonth >= L.max;
+  const key = iso(first);
+  drawGrid(monthCache[key] || [], start, end, first);
+  try {
+    const items = await api.calendar(iso(start), iso(end));
+    monthCache[key] = items;
+    if (iso(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)) === key) drawGrid(items, start, end, first);
+  } catch(e){ toast(errMsg(e)); }
+}
+function byDay(items){ const m = {}; for (const it of items) (m[it.day] ||= []).push(it); return m; }
+function drawGrid(items, start, end, first){
+  const map = byDay(items), today = todayISO(); let html = '';
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
+    const k = iso(d), list = map[k] || [];
+    const ph = list.find(x=>x.kind==='holiday'), cl = list.find(x=>x.kind==='closure');
+    const lv = list.filter(x=>x.kind==='leave').sort((a,b)=>(b.mine-a.mine));
+    const cls = ['cell', d.getMonth()!==first.getMonth()?'out':'', k===today?'today':'', ph?'ph':'', cl?'closed':''].join(' ');
+    let tags = '';
+    if (ph) tags += `<span class="tag ph">${esc(lang==='zh'?(ph.label_zh||ph.label):ph.label)}</span>`;
+    if (cl) tags += `<span class="tag cl">${t('closedDay')}</span>`;
+    const show = lv.slice(0, ph||cl ? 2 : 3);
+    for (const x of show) tags += `<span class="tag lv ${x.mine?'mine':''} ${x.status==='pending'?'pend':''}">${esc(x.who)}${x.half?' ½':''}</span>`;
+    if (lv.length > show.length) tags += `<div class="more">+${lv.length-show.length}</div>`;
+    html += `<div class="${cls}" onclick="openDay('${k}')"><span class="dn">${d.getDate()}</span>${tags}</div>`;
+  }
+  $('grid').innerHTML = html;
+}
+/* swipe */
+(function(){ const el = $('cal'); let x0=null, y0=null;
+  el.addEventListener('touchstart', e=>{ x0=e.touches[0].clientX; y0=e.touches[0].clientY; }, {passive:true});
+  el.addEventListener('touchend', e=>{ if(x0===null) return; const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0;
+    if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) moveMonth(dx<0?1:-1); x0=null; }, {passive:true}); })();
+
+function openDay(k){
+  const list = (monthCache[iso(new Date(viewMonth.getFullYear(), viewMonth.getMonth(),1))]||[]).filter(x=>x.day===k);
+  let body = '';
+  for (const x of list) {
+    if (x.kind==='holiday') body += `<div class="item">🎉 <div><b>${esc(lang==='zh'?(x.label_zh||x.label):x.label)}</b><div class="k">${t('holiday')}</div></div></div>`;
+    if (x.kind==='closure') body += `<div class="item">🔒 <div><b>${t('closedDay')}</b></div></div>`;
+  }
+  for (const x of list.filter(x=>x.kind==='leave')) body += `<div class="item">${x.mine?'🟢':'👤'} <div style="flex:1"><b>${esc(x.who)}</b>
+     <div class="k">${t('types')[x.type]||x.type}${x.half?' · '+(x.half==='AM'?t('am'):t('pm')):''}</div></div><span class="st ${x.status}">${t('status')[x.status]}</span></div>`;
+  if (!body) body = `<div class="note">${t('noItems')}</div>`;
+  const canApply = me.role!=='owner' && me.role!=='viewer';
+  sheet(`<h3>${fmtD(k)} · ${t('wk')[(parse(k).getDay()+6)%7]}</h3>${body}
+    ${canApply ? `<button class="btn" onclick="openApply('${k}')">${t('applyHere')}</button>` : ''}`);
+}
+
+/* =================== APPLY =================== */
+let ap = null;
+async function openApply(day){
+  if (me.role==='owner' || me.role==='viewer') { toast(lang==='zh'?'老板账号不需要请假':'The owner account does not apply for leave'); return; }
+  const d = day || todayISO();
+  ap = {type:'LEAVE', start:d, end:d, half:null, file:null};
+  let availTxt = '';
+  try { const b = await api.balances(me.id); availTxt = num(sumLeave(b)); } catch(e){}
+  sheet(`<h3>${t('apply')}</h3>
+   <div class="note">${t('type')}</div>
+   <div class="chips" id="apTypes">${['LEAVE','SL','HL','UL','ML','PL'].map(k=>`<button class="chip ${k==='LEAVE'?'on':''}" data-k="${k}" onclick="apType('${k}')">${t('types')[k]}</button>`).join('')}</div>
+   <div class="row">
+     <label class="field"><span>${t('from')}</span><input type="date" id="apS" value="${d}" onchange="apDates()"></label>
+     <label class="field"><span>${t('to')}</span><input type="date" id="apE" value="${d}" onchange="apDates()"></label>
+   </div>
+   <div class="chips" id="apHalf">
+     <button class="chip on" data-h="" onclick="apHalf('')">${t('full')}</button>
+     <button class="chip" data-h="AM" onclick="apHalf('AM')">${t('halfDay')} · ${t('am')}</button>
+     <button class="chip" data-h="PM" onclick="apHalf('PM')">${t('halfDay')} · ${t('pm')}</button>
+   </div>
+   <label class="field hide" id="apMCw"><span>${t('mc')}</span><input type="file" accept="image/*" capture="environment" id="apMC"></label>
+   <label class="field"><span>${t('reason')}</span><textarea id="apR" rows="2"></textarea></label>
+   <div class="count" id="apCount">…</div>
+   ${availTxt!=='' ? `<div class="note" id="apAvail">${t('avail')}: <b>${availTxt}</b> ${t('days')}</div>` : ''}
+   <button class="btn" id="apGo" onclick="apSubmit()">${t('submit')}</button>
+   <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+  $('apMC').onchange = e => ap.file = e.target.files[0] || null;
+  apPreview();
+}
+function apType(k){ ap.type=k; document.querySelectorAll('#apTypes .chip').forEach(c=>c.classList.toggle('on', c.dataset.k===k));
+  $('apMCw').classList.toggle('hide', !['SL','HL'].includes(k)); $('apAvail') && $('apAvail').classList.toggle('hide', k!=='LEAVE'); apPreview(); }
+function apHalf(h){ ap.half = h||null; if (ap.half){ $('apE').value = $('apS').value; }
+  document.querySelectorAll('#apHalf .chip').forEach(c=>c.classList.toggle('on', c.dataset.h===(h||''))); apPreview(); }
+function apDates(){ if ($('apE').value < $('apS').value) $('apE').value = $('apS').value;
+  if ($('apE').value !== $('apS').value && ap.half) apHalf(''); $('apHalf').classList.toggle('hide', $('apE').value !== $('apS').value); apPreview(); }
+async function apPreview(){
+  const s=$('apS').value, e=$('apE').value; if(!s||!e) return;
+  try { const n = await api.preview(s, e, ap.half); $('apCount').innerHTML = `${t('counts')} <b>${num(n)}</b> ${t('days')}`; $('apGo').disabled = !(n>0); }
+  catch(err){ $('apCount').textContent = errMsg(err); }
+}
+async function apSubmit(){
+  const s=$('apS').value, e=$('apE').value;
+  if (['SL','HL'].includes(ap.type) && !ap.file) { toast(t('mc')); return; }
+  $('apGo').disabled = true;
+  try {
+    let doc_path = null; if (ap.file) doc_path = await api.upload(ap.file);
+    await api.apply({type:ap.type, start_date:s, end_date:e, half:ap.half, reason:$('apR').value.trim()||null, doc_path});
+    closeSheet(); toast(t('submitted')); monthCache={}; renderMonth();
+  } catch(err){ toast(errMsg(err), 4000); $('apGo').disabled = false; }
+}
+function sumLeave(rows){ return rows.filter(r=>['CF','RL','AL'].includes(r.bucket)).reduce((a,r)=>a+Number(r.avail_days),0); }
+
+/* =================== MY LEAVE =================== */
+async function renderMine(){
+  $('myBal').innerHTML = '…'; $('myList').innerHTML = '';
+  try {
+    const b = await api.balances(me.id); const y = parse(todayISO()).getFullYear();
+    const g = (bk,yr) => b.filter(r=>r.bucket===bk && r.leave_year===yr).reduce((a,r)=>a+Number(r.avail_days),0);
+    const last = g('CF',y-1)+g('RL',y-1)+g('AL',y-1);
+    $('myBal').innerHTML = `<div class="sub">${t('leaveAvail')}</div><div class="big">${num(sumLeave(b))} <span style="font-size:16px">${t('days')}</span></div>
+      <table class="bal" style="margin-top:8px">
+       ${last>0?`<tr><td>${t('fromLast')}</td><td>${num(last)}</td></tr>`:''}
+       ${g('CF',y)>0?`<tr><td>${t('cf')}</td><td>${num(g('CF',y))}</td></tr>`:''}
+       <tr><td>${t('rl')}</td><td>${num(g('RL',y))}</td></tr>
+       <tr><td>${t('al')}</td><td>${num(g('AL',y))}</td></tr>
+       <tr><td>${t('sickLeft')}</td><td>${num(g('SL',y))}</td></tr>
+      </table>`;
+  } catch(e){ $('myBal').textContent = errMsg(e); }
+  try {
+    const list = await api.myRequests();
+    $('myList').innerHTML = list.map(r=>`<div class="card"><div class="split"><b>${t('types')[r.type]}</b><span class="st ${r.status}">${t('status')[r.status]}</span></div>
+      <div>${fmtRange(r.start_date,r.end_date)}${r.half?` · ${r.half==='AM'?t('am'):t('pm')}`:''} · <b>${num(r.days)}</b> ${t('days')}</div>
+      ${r.decision_note?`<div class="sub">${esc(r.decision_note)}</div>`:''}
+      ${r.status==='pending'?`<button class="small-btn" style="margin-top:8px" onclick="doCancel(${r.id})">${t('cancel')}</button>`:''}</div>`).join('')
+      || `<div class="note">–</div>`;
+  } catch(e){ $('myList').textContent = errMsg(e); }
+}
+async function doCancel(id){ try { await api.cancel(id); toast(t('cancelled')); monthCache={}; renderMine(); } catch(e){ toast(errMsg(e)); } }
+
+/* =================== APPROVALS (owner) =================== */
+async function renderApprove(){
+  $('apList').innerHTML = '…';
+  try {
+    const list = await api.pending();
+    if (!list.length) { $('apList').innerHTML = `<div class="note">${t('none')}</div>`; return; }
+    const bal = await api.balances();
+    $('apList').innerHTML = list.map(r=>{
+      const who = r.staff?.nickname || r.staff?.name || '';
+      const left = r.type==='LEAVE' ? sumLeave(bal.filter(b=>b.staff_id===r.staff_id))
+                 : ['SL','HL'].includes(r.type) ? bal.filter(b=>b.staff_id===r.staff_id && b.bucket===r.type).reduce((a,b)=>a+Number(b.avail_days),0) : null;
+      return `<div class="card" id="ap${r.id}"><div class="split"><b>${esc(who)}</b><span class="sub">${esc(r.staff?.code||'')}</span></div>
+        <div><b>${t('types')[r.type]}</b> · ${fmtRange(r.start_date,r.end_date)}${r.half?` · ${r.half==='AM'?t('am'):t('pm')}`:''}</div>
+        <div>${t('counts')} <b>${num(r.days)}</b> ${t('days')}${left!==null?` · ${t('hasLeft')} <b>${num(left)}</b>`:''}</div>
+        ${r.reason?`<div class="sub">“${esc(r.reason)}”</div>`:''}
+        ${r.doc_path?`<button class="small-btn" style="margin-top:6px" onclick="viewDoc('${esc(r.doc_path)}')">📎 ${t('viewMC')}</button>`:''}
+        <div class="row" style="margin-top:10px"><button class="btn green" style="margin:0" onclick="doApprove(${r.id})">${t('approve')}</button>
+        <button class="btn ghost" style="margin:0" onclick="askReject(${r.id})">${t('reject')}</button></div></div>`; }).join('');
+  } catch(e){ $('apList').textContent = errMsg(e); }
+}
+async function doApprove(id){ try { await api.approve(id); toast(t('approved')+' ✓'); monthCache={}; updateBadge(); renderApprove(); } catch(e){ toast(errMsg(e), 5000); } }
+function askReject(id){ sheet(`<h3>${t('reject')}</h3><label class="field"><span>${t('rejectWhy')}</span><textarea id="rjN" rows="2"></textarea></label>
+  <button class="btn" onclick="doReject(${id})">${t('reject')}</button><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`); }
+async function doReject(id){ try { await api.reject(id, $('rjN').value.trim()); closeSheet(); toast(t('status').rejected); monthCache={}; updateBadge(); renderApprove(); } catch(e){ toast(errMsg(e)); } }
+async function viewDoc(path){ try { const u = await api.docUrl(path); sheet(`<img src="${u}" style="width:100%;border-radius:12px"><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`); } catch(e){ toast(errMsg(e)); } }
+
+/* =================== TEAM BALANCE =================== */
+async function renderTeam(){
+  $('teamTbl').innerHTML = '<tr><td>…</td></tr>';
+  try {
+    const b = await api.balances(); const ids = [...new Set(b.map(r=>r.staff_id))];
+    $('teamTbl').innerHTML = `<tr><th>${t('who')}</th><th>${t('leaveCol')}</th><th>${t('sickCol')}</th></tr>` +
+      ids.map(id=>{ const rs = b.filter(r=>r.staff_id===id); const y = parse(todayISO()).getFullYear();
+        return `<tr><td>${esc(rs[0].who)}</td><td><b>${num(sumLeave(rs))}</b></td><td>${num(rs.filter(r=>r.bucket==='SL'&&r.leave_year===y).reduce((a,r)=>a+Number(r.avail_days),0))}</td></tr>`; }).join('');
+  } catch(e){ $('teamTbl').innerHTML = `<tr><td>${esc(errMsg(e))}</td></tr>`; }
+}
+
+/* =================== SHEET =================== */
+function sheet(html){ $('sheetHost').innerHTML = `<div class="veil" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`;
+  history.pushState({sheet:1}, ''); }
+function closeSheet(){ if ($('sheetHost').innerHTML) { $('sheetHost').innerHTML=''; if (history.state?.sheet) history.back(); } }
+window.addEventListener('popstate', ()=>{ $('sheetHost').innerHTML=''; });
+
+/* =================== DEMO DATA (only when no Supabase settings) =================== */
+function makeDemo(){
+  const staff = [
+    {id:'o',code:'OWNER',name:'Zayne',nickname:'Zayne',role:'owner',lang:'zh'},
+    {id:'b',code:'XYM0001',name:'Lee Bee Eng',nickname:'Becky',role:'supervisor',lang:'zh'},
+    {id:'y',code:'XYM0002',name:'Sor Yee Voon',nickname:'Yee Voon',role:'staff',lang:'zh'},
+    {id:'w',code:'XYM0003',name:'Tan Wen Xuan',nickname:'Wen Xuan',role:'staff',lang:'zh'}];
+  const ph = {'2026-12-25':['Christmas Day','圣诞节'],'2027-01-01':["New Year's Day",'元旦'],'2027-01-22':['Thaipusam','大宝森节'],'2027-02-01':['Federal Territory Day','联邦直辖区日'],'2027-02-06':['Chinese New Year','农历新年'],'2027-02-07':['CNY 2nd day','新年第二天']};
+  const closures = []; for (let d = parse('2026-12-01'); d <= parse('2027-12-31'); d.setDate(d.getDate()+14)) closures.push(iso(d));
+  let reqs = [
+    {id:1,staff_id:'b',type:'LEAVE',start_date:'2026-12-22',end_date:'2026-12-22',half:null,days:1,status:'approved'},
+    {id:2,staff_id:'y',type:'LEAVE',start_date:'2026-12-21',end_date:'2026-12-21',half:null,days:1,status:'approved'},
+    {id:3,staff_id:'w',type:'LEAVE',start_date:'2026-12-11',end_date:'2026-12-11',half:null,days:1,status:'approved'},
+    {id:4,staff_id:'w',type:'LEAVE',start_date:'2027-02-03',end_date:'2027-02-05',half:null,days:3,status:'pending',reason:'Balik kampung'},
+    {id:5,staff_id:'b',type:'SL',start_date:'2026-12-09',end_date:'2026-12-09',half:'PM',days:.5,status:'pending'}];
+  let who = null, nid = 6;
+  const nick = id => staff.find(s=>s.id===id).nickname;
+  return {
+    async init(){}, async session(){ return who; },
+    async login(code){ const s = staff.find(s=>s.code===code.toUpperCase()) || staff[1]; who = s; },
+    async logout(){ who=null; }, async me(){ return who; },
+    async calendar(from,to){ const out=[];
+      for (const d of closures) if (d>=from&&d<=to) out.push({day:d,kind:'closure',label:'Shop closed',label_zh:'店休'});
+      for (const [d,[en,zh]] of Object.entries(ph)) if (d>=from&&d<=to) out.push({day:d,kind:'holiday',label:en,label_zh:zh});
+      for (const r of reqs.filter(r=>['pending','approved'].includes(r.status)))
+        for (let d=parse(r.start_date); d<=parse(r.end_date); d.setDate(d.getDate()+1)) { const k=iso(d); if(k>=from&&k<=to&&!closures.includes(k)&&!ph[k])
+          out.push({day:k,kind:'leave',who:nick(r.staff_id),type:r.type,status:r.status,half:r.half,request_id:r.id,mine:r.staff_id===who.id}); }
+      return out; },
+    async balances(id){ return staff.filter(s=>s.role!=='owner' && (!id||s.id===id)).flatMap(s=>[
+      {staff_id:s.id,who:s.nickname,leave_year:2026,bucket:'AL',avail_days:2},{staff_id:s.id,who:s.nickname,leave_year:2027,bucket:'RL',avail_days:0},
+      {staff_id:s.id,who:s.nickname,leave_year:2027,bucket:'AL',avail_days:12},{staff_id:s.id,who:s.nickname,leave_year:2027,bucket:'SL',avail_days:18}]); },
+    async myRequests(){ return reqs.filter(r=>r.staff_id===who.id).slice().reverse(); },
+    async pending(){ return reqs.filter(r=>r.status==='pending').map(r=>({...r, staff:staff.find(s=>s.id===r.staff_id)})); },
+    async pendingCount(){ return reqs.filter(r=>r.status==='pending').length; },
+    async preview(s,e,h){ if(h) return .5; let n=0; for(let d=parse(s); d<=parse(e); d.setDate(d.getDate()+1)) { const k=iso(d); if(!closures.includes(k)&&!ph[k]) n++; } return n; },
+    async upload(){ return 'demo.jpg'; }, async docUrl(){ return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#eee"/><text x="150" y="105" text-anchor="middle" font-size="20">MC photo</text></svg>'); },
+    async apply(r){ reqs.push({...r,id:nid++,staff_id:who.id,days:await this.preview(r.start_date,r.end_date,r.half),status:'pending'}); },
+    async approve(id){ reqs.find(r=>r.id===id).status='approved'; }, async reject(id,n){ Object.assign(reqs.find(r=>r.id===id),{status:'rejected',decision_note:n}); },
+    async cancel(id){ reqs.find(r=>r.id===id).status='cancelled'; }
+  };
+}
+</script>
+</body>
+</html>
