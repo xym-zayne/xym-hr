@@ -228,7 +228,7 @@ table.bal th:first-child,table.bal td:first-child{text-align:left}
 const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v8';
+const APP_VERSION   = 'hr-v9';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -494,9 +494,7 @@ function rosLine(r){
 }
 function drawLegend(){
   const ids = Object.keys(staffColor).filter(id=>staffShort[id]);
-  $('legend').innerHTML = ids.map(id=>`<span><i style="background:${staffColor[id]}"></i>${esc(staffShort[id])}</span>`).join('') +
-    `<span><b style="color:var(--ink)">${lang==='zh'?'粗字':'Bold'}</b> ${lang==='zh'?'= 休息 / 请假':'= rest / leave'}</span>` +
-    `<span><i class="stripe"></i>${t('lgClosed')}</span><span>${t('lgBlank')}</span>`;
+  $('legend').innerHTML = ids.map(id=>`<span><i style="background:${staffColor[id]}"></i>${esc(staffShort[id])}</span>`).join('');
 }
 function drawRoster(){
   const {ros, cal, start, end, first} = rosterCache; const byD = {}, today = todayISO();
