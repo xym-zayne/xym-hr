@@ -241,6 +241,17 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
     </section>
 
     <!-- all balances (managers) -->
+    <section id="pSet" class="hide">
+      <div class="sec" style="margin-top:4px">🔒 <span data-t="setCl"></span></div>
+      <div class="note" data-t="setClNote"></div>
+      <div class="card" id="clList"></div>
+      <button class="btn ghost" onclick="addClosure()">＋ <span data-t="setClAdd"></span></button>
+      <div class="sec">🎉 <span data-t="setPh"></span></div>
+      <div class="row" style="margin:4px 0 0" id="phYears"></div>
+      <div class="note" data-t="setPhNote"></div>
+      <div class="card" id="phList"></div>
+      <button class="btn ghost" onclick="addHoliday()">＋ <span data-t="setPhAdd"></span></button>
+    </section>
     <section id="pTeam" class="hide">
       <div class="sec" style="margin-top:4px" data-t="teamBal"></div>
       <div class="card"><table class="bal" id="teamTbl"></table></div>
@@ -262,7 +273,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v17';
+const APP_VERSION   = 'hr-v18';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -273,7 +284,7 @@ const T = {
   lgMine:'我的假',lgOthers:'同事请假',lgPending:'等批准',lgPH:'公共假期',lgClosed:'店休',
   applyBtn:'＋ 请假',myRequests:'我的申请',toApprove:'等待批准',teamBal:'全员假期余额',
   teamNote:'可用 = 截至今天已赚取、未使用的天数。点名字看每一笔请假。',menuCal:'📅 日历',menuMine:'🧾 我的假期',menuApprove:'✅ 批准请假',
-  menuTeam:'👥 全员余额',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'我的假',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
+  menuTeam:'👥 全员余额',tSet:'设定',setCl:'店休日',setClNote:'「用补假」= 那天每个员工用掉 1 天补假（例如过年）。普通店休算进每月 4 天休息。',setClAdd:'加店休日',setPh:'公共假期',setPhNote:'打勾 = 这天过了，每人得 1 天补假（每年选 11 天）。',setPhAdd:'加假期',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'我的假',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
   types:{LEAVE:'年假/公假',SL:'病假',HL:'住院假',ML:'产假',PL:'陪产假',UL:'无薪假'},
   status:{pending:'等待批准',approved:'已批准',rejected:'不批准',cancelled:'已取消'},
   apply:'申请请假',type:'假期种类',from:'开始日期',to:'结束日期',halfDay:'半天',full:'全天',am:'上午',pm:'下午',
@@ -289,7 +300,7 @@ const T = {
   lgMine:'My leave',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
   applyBtn:'＋ Leave',myRequests:'My requests',toApprove:'Waiting for approval',teamBal:'Team leave balance',
   teamNote:'Available = days earned up to today and not yet used. Tap a name to see every leave.',menuCal:'📅 Calendar',menuMine:'🧾 My leave',menuApprove:'✅ Approve leave',
-  menuTeam:'👥 Team balance',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'My leave',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  menuTeam:'👥 Team balance',tSet:'Settings',setCl:'Closing days',setClNote:'"Uses replacement leave" = every staff member uses 1 replacement day (e.g. CNY). Normal closing days count toward the 4 monthly rest days.',setClAdd:'Add closing day',setPh:'Public holidays',setPhNote:'Ticked = each staff member earns 1 replacement day when it passes (pick 11 a year).',setPhAdd:'Add holiday',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'My leave',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   types:{LEAVE:'Annual / replacement',SL:'Sick',HL:'Hospitalisation',ML:'Maternity',PL:'Paternity',UL:'Unpaid'},
   status:{pending:'Waiting',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'},
   apply:'Apply for leave',type:'Type of leave',from:'From',to:'To',halfDay:'Half day',full:'Full day',am:'Morning',pm:'Afternoon',
@@ -313,7 +324,7 @@ const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
 const todayISO = () => { const n = new Date(Date.now() + (8*60 + new Date().getTimezoneOffset())*60000); return iso(n); };
 const fmtD = s => { const d = parse(s); return lang==='zh' ? `${d.getMonth()+1}月${d.getDate()}日` : d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}); };
-const fmtRange = (a,b) => a===b ? fmtD(a) : `${fmtD(a)} – ${fmtD(b)}`;
+const fmtRange = (a,b) => a===b ? fmtDay(a) : `${fmtDay(a)} – ${fmtDay(b)}`;
 const num = x => { const v = Math.round(Number(x||0)*10)/10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg, ms=2600){ const h=$('toastHost'); h.innerHTML=`<div class="toast">${esc(msg)}</div>`; clearTimeout(toast._t); toast._t=setTimeout(()=>h.innerHTML='',ms); }
@@ -366,6 +377,14 @@ const api = DEMO ? makeDemo() : {
     const del = rows.filter(r=>!r.text).map(r=>r.staff_id);
     if (put.length){ const {error} = await sb.from('roster_entries').upsert(put,{onConflict:'day,staff_id'}); if(error) throw error; }
     if (del.length){ const {error} = await sb.from('roster_entries').delete().eq('day',day).in('staff_id',del); if(error) throw error; } },
+  async closures(){ const {data,error} = await sb.from('outlet_closures').select('*').gte('day', todayISO().slice(0,8)+'01').order('day'); if(error) throw error; return data; },
+  async saveClosure(r){ const {error} = r.id ? await sb.from('outlet_closures').update({uses_rl:r.uses_rl, reason:r.reason}).eq('id', r.id)
+                                              : await sb.from('outlet_closures').insert({outlet:me.outlet||'BSD', day:r.day, uses_rl:r.uses_rl, reason:r.reason||null}); if(error) throw error; },
+  async delClosure(id){ const {error} = await sb.from('outlet_closures').delete().eq('id', id); if(error) throw error; },
+  async holidays(y){ const {data,error} = await sb.from('public_holidays').select('*').gte('day', y+'-01-01').lte('day', y+'-12-31').order('day'); if(error) throw error; return data; },
+  async saveHoliday(r, isNew){ const {error} = isNew ? await sb.from('public_holidays').insert(r) : await sb.from('public_holidays').update(r).eq('day', r.day); if(error) throw error; },
+  async delHoliday(day){ const {error} = await sb.from('public_holidays').delete().eq('day', day); if(error) throw error; },
+  async settle(){ try { await sb.rpc('ping'); } catch(e){} },
   async approve(id){ const {error} = await sb.rpc('approve_leave',{p_id:id}); if(error) throw error; this.notify('decided', id); },
   async reject(id,note){ const {error} = await sb.rpc('reject_leave',{p_id:id, p_note:note||null}); if(error) throw error; this.notify('decided', id); },
   async cancel(id){ const {error} = await sb.rpc('cancel_leave',{p_id:id}); if(error) throw error; }
@@ -458,7 +477,8 @@ function enterApp(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('hAv').textContent = initials(me);
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
-  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
+  if (api.settle) api.settle();
+  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
 }
 
 /* =================== LANGUAGE =================== */
@@ -474,11 +494,11 @@ function toggleLang(){ lang = lang==='zh' ? 'en' : 'zh'; localStorage.setItem('x
 /* =================== PAGES & MENU =================== */
 function setPage(p){
   page = p;
-  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team']]) $(id).classList.toggle('hide', k!==p);
-  $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam')}[p] || 'BSD';
+  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team'],['pSet','set']]) $(id).classList.toggle('hide', k!==p);
+  $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam'), set:t('tSet')}[p] || 'BSD';
   $('bApply').classList.toggle('hide', ['owner','viewer'].includes(me.role) || !['cal','mine'].includes(p));
   drawTabs();
-  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam();
+  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet();
   window.scrollTo(0,0);
 }
 function drawTabs(){
@@ -487,6 +507,7 @@ function drawTabs(){
   if (!owner) tabs.push(['mine','🧾',t('tMine')]);
   if (owner) tabs.push(['approve','✅',t('tAp'),pendingCount]);
   if (mgr) tabs.push(['team','👥',t('tTeam')]);
+  if (owner) tabs.push(['set','⚙️',t('tSet')]);
   $('tabs').innerHTML = tabs.map(([k,ic,l,n])=>`<button class="${page===k?'on':''}" onclick="setPage('${k}')"><span class="ic">${ic}</span>${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('');
 }
 const initials = p => { const n = (p.nickname||p.name||'?').trim(); return /^[A-Za-z]/.test(n) ? n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase() : n.slice(0,1); };
@@ -566,7 +587,7 @@ function openDay(k){
   const list = cal.filter(x=>x.day===k); let body = '';
   for (const x of list) {
     if (x.kind==='holiday') body += `<div class="item">🎉 <div><b>${esc(lang==='zh'?(x.label_zh||x.label):x.label)}</b><div class="k">${t('holiday')}</div></div></div>`;
-    if (x.kind==='closure') body += `<div class="item">🔒 <div><b>${t('closedDay')}</b></div></div>`;
+    if (x.kind==='closure') body += `<div class="item">🔒 <div><b>${esc(lang==='zh'?(x.label_zh||x.label):x.label)}</b></div></div>`;
   }
   const lines = ros.filter(r=>r.day===k);
   if (lines.length) body += `<div class="card">` + lines.map(r=>{ const lv = list.find(x=>x.kind==='leave' && x.staff_id===r.staff_id && (x.status==='approved' || me.role==='owner' || x.staff_id===me.id));
@@ -574,7 +595,7 @@ function openDay(k){
       return `<div class="split" style="padding:8px 0;border-bottom:1px solid var(--line)"><b><span class="dot" style="background:${staffColor[r.staff_id]||'#999'}"></span>${esc(r.short)}</b><span>${txt}</span></div>`; }).join('') + `</div>`;
   if (!body) body = `<div class="note">${t('noItems')}</div>`;
   const canApply = me.role!=='owner' && me.role!=='viewer';
-  sheet(`<h3>${fmtD(k)} · ${t('wk')[(parse(k).getDay()+6)%7]}</h3>${body}
+  sheet(`<h3>${fmtDay(k)} · ${t('wk')[(parse(k).getDay()+6)%7]}</h3>${body}
     ${canApply ? `<button class="btn" onclick="openApply('${k}')">${t('applyHere')}</button>` : ''}
     ${canRoster() ? `<button class="btn ghost" onclick="editRoster('${k}')">✏️ ${lang==='zh'?'改排班':'Edit roster'}</button>` : ''}`);
 }
@@ -607,7 +628,7 @@ function drawLegend(){
 function drawRoster(){
   const {ros, cal, start, end, first} = rosterCache; const byD = {}, today = todayISO();
   for (const r of ros) if (r.text) (byD[r.day] ||= []).push(r);
-  const cl = new Set(cal.filter(x=>x.kind==='closure').map(x=>x.day)); const ph = {}; for (const x of cal) if (x.kind==='holiday') ph[x.day] = lang==='zh'?(x.label_zh||x.label):x.label;
+  const clm = {}; for (const x of cal) if (x.kind==='closure') clm[x.day] = lang==='zh'?(x.label_zh||x.label):x.label; const cl = new Set(Object.keys(clm)); const ph = {}; for (const x of cal) if (x.kind==='holiday') ph[x.day] = lang==='zh'?(x.label_zh||x.label):x.label;
   const order = ['YV','WX','B']; const wk = compact() ? (lang==='zh'?['一','二','三','四','五','六','日']:['M','T','W','T','F','S','S']) : lang==='zh' ? ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'] : t('wk');
   let h = `<colgroup>${'<col>'.repeat(7)}</colgroup><tr>${wk.map((w,i)=>`<th class="${i>4?'we':''}">${w}</th>`).join('')}</tr>`;
   for (let w = new Date(start); w <= end; w.setDate(w.getDate()+7)) {
@@ -616,7 +637,7 @@ function drawRoster(){
       const cls = [out?'out':'', ph[k]?'ph':'', k===today?'today':'', cl.has(k)?'cl':''].join(' ');
       const head = `<div class="dh"><span class="dn">${d.getDate()}</span>${ph[k]?`<span class="phl">${esc(ph[k])}</span>`:''}</div>`;
       let body;
-      if (cl.has(k)) body = `<div class="clt">${t('closed2')}</div>`;
+      if (cl.has(k)) body = `<div class="clt">${esc(/^(店休|Shop closed)$/.test(clm[k]||'')?t('closed2'):(clm[k]||t('closed2')))}</div>`;
       else body = (byD[k]||[]).sort((a,b)=>(isOff(b)-isOff(a)) || (order.indexOf(a.short)-order.indexOf(b.short))).map(rosLine).join('');
       tr += `<td class="${cls}" onclick="openDay('${k}')">${head}<div>${body}</div></td>`; }
     h += tr + '</tr>';
@@ -635,7 +656,7 @@ function editRoster(k){
   if (!canRoster()) return;
   const rows = rosterCache.ros.filter(r=>r.day===k);
   window._rosRows = rows;
-  sheet(`<h3>${fmtD(k)} · ${t('wk')[(parse(k).getDay()+6)%7]}</h3>
+  sheet(`<h3>${fmtDay(k)} · ${t('wk')[(parse(k).getDay()+6)%7]}</h3>
     <div class="note">${lang==='zh'?'一键安排':'One-tap pattern'}</div>
     <div class="chips">${ROS_PATTERNS.map((p,j)=>`<button class="chip" onclick="applyPattern(${j})">${lang==='zh'?p.zh:p.en}</button>`).join('')}</div>` + rows.map((r,i)=>`
     <div class="card"><b>${esc(r.short)}</b> ${r.source!=='manual' && r.text ? `<span class="sub">(${t('rAuto')}: ${esc(r.text)})</span>`:''}
@@ -776,6 +797,73 @@ async function openHistory(id, name){
   } catch(e){ $('hist').textContent = errMsg(e); }
 }
 
+/* =================== SETTINGS: closing days + holidays (owner) =================== */
+let phYear = null;
+const fmtDay = k => { const d = parse(k); return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} · ${(lang==='zh'?['日','一','二','三','四','五','六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[d.getDay()]}`; };
+const jattr = o => esc(JSON.stringify(o));
+async function renderSet(){
+  const zh = lang==='zh'; phYear ||= parse(todayISO()).getFullYear();
+  $('phYears').innerHTML = [phYear-1, phYear, phYear+1].map(y=>`<button class="chip sm ${y===phYear?'on':''}" onclick="phYear=${y};renderSet()">${y}</button>`).join('');
+  try {
+    const cl = await api.closures();
+    $('clList').innerHTML = cl.map(c=>`<div class="split" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <div><b>${fmtDay(c.day)}</b><div class="sub">${c.uses_rl?`<span class="st pending">${zh?'用补假':'uses replacement'}</span> `:''}${esc(c.reason||'')}</div></div>
+        <button class="small-btn" data-o="${jattr(c)}" onclick="closureSheet(JSON.parse(this.dataset.o))">✏️</button></div>`).join('') || `<div class="note">–</div>`;
+  } catch(e){ $('clList').textContent = errMsg(e); }
+  try {
+    const ph = await api.holidays(phYear), n = ph.filter(h=>h.counts_rl).length;
+    $('phList').innerHTML = `<div class="sub" style="margin-bottom:4px">${zh?`已选 ${n} 天补假`:`${n} replacement holidays ticked`}</div>` + ph.map(h=>`<div class="split" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <label style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${h.counts_rl?'checked':''} onchange="tickHoliday('${h.day}', this.checked)">
+        <div><b>${esc(zh?(h.name_zh||h.name_en):h.name_en)}</b><div class="sub">${fmtDay(h.day)}</div></div></label>
+        <button class="small-btn" data-o="${jattr(h)}" onclick="holidaySheet(JSON.parse(this.dataset.o))">✏️</button></div>`).join('');
+  } catch(e){ $('phList').textContent = errMsg(e); }
+}
+function closureSheet(c){
+  const zh = lang==='zh', isNew = !c.id;
+  sheet(`<h3>${isNew?(zh?'加店休日':'Add closing day'):(zh?'店休日':'Closing day')}</h3>
+    <label class="field"><span>${zh?'日期':'Date'}</span><input type="date" id="clD" value="${c.day||''}" ${isNew?'':'disabled'}></label>
+    <label class="field"><span>${zh?'备注':'Note'}</span><input id="clR" value="${esc(c.reason||'')}" placeholder="${zh?'例如 过年':'e.g. CNY'}"></label>
+    <label class="item" style="cursor:pointer"><input type="checkbox" id="clU" style="width:22px;height:22px;flex:0 0 auto" ${c.uses_rl?'checked':''}>
+      <div><b>${zh?'用补假':'Uses replacement leave'}</b><div class="k">${zh?'每个员工那天用掉 1 天补假（不算每月 4 天休息）':'Each staff member uses 1 replacement day (not one of the 4 monthly rest days)'}</div></div></label>
+    <button class="btn" onclick="saveClosureUI(${c.id||0})">${t('rSave')}</button>
+    ${isNew?'':`<button class="btn ghost" style="color:#B00020" onclick="delClosureUI(${c.id})">🗑 ${zh?'删除这天':'Delete this day'}</button>`}
+    <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
+const addClosure = () => closureSheet({});
+async function saveClosureUI(id){
+  const day = $('clD').value; if (!id && !day) { toast(lang==='zh'?'请选日期':'Pick a date'); return; }
+  try { await api.saveClosure({id, day, uses_rl:$('clU').checked, reason:$('clR').value.trim()}); closeSheet(); monthCache = {}; toast('✓'); renderSet(); }
+  catch(e){ toast(/duplicate|unique/i.test(errMsg(e)) ? (lang==='zh'?'这天已经是店休':'Already a closing day') : errMsg(e), 4000); }
+}
+async function delClosureUI(id){
+  if (!confirm(lang==='zh'?'确定删除这个店休日？':'Delete this closing day?')) return;
+  try { await api.delClosure(id); closeSheet(); monthCache = {}; toast('✓'); renderSet(); } catch(e){ toast(errMsg(e)); }
+}
+function holidaySheet(h){
+  const zh = lang==='zh', isNew = !h.day;
+  sheet(`<h3>${isNew?(zh?'加公共假期':'Add public holiday'):(zh?'公共假期':'Public holiday')}</h3>
+    <label class="field"><span>${zh?'日期':'Date'}</span><input type="date" id="phD" value="${h.day||''}" ${isNew?'':'disabled'}></label>
+    <label class="field"><span>中文名</span><input id="phZ" value="${esc(h.name_zh||'')}"></label>
+    <label class="field"><span>English name</span><input id="phE" value="${esc(h.name_en||'')}"></label>
+    <label class="item" style="cursor:pointer"><input type="checkbox" id="phU" style="width:22px;height:22px;flex:0 0 auto" ${h.counts_rl?'checked':''}>
+      <div><b>${zh?'得补假':'Earns replacement leave'}</b><div class="k">${zh?'这天过了，每人得 1 天补假':'Each staff member earns 1 day when it passes'}</div></div></label>
+    <button class="btn" onclick="saveHolidayUI(${isNew})">${t('rSave')}</button>
+    ${isNew?'':`<button class="btn ghost" style="color:#B00020" onclick="delHolidayUI('${h.day}')">🗑 ${zh?'删除':'Delete'}</button>`}
+    <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
+const addHoliday = () => holidaySheet({});
+async function saveHolidayUI(isNew){
+  const r = {day:$('phD').value, name_zh:$('phZ').value.trim()||null, name_en:$('phE').value.trim()||$('phZ').value.trim(), counts_rl:$('phU').checked};
+  if (!r.day || !r.name_en) { toast(lang==='zh'?'请填日期和名字':'Fill in date and name'); return; }
+  try { await api.saveHoliday(r, isNew); closeSheet(); monthCache = {}; phYear = parse(r.day).getFullYear(); toast('✓'); renderSet(); }
+  catch(e){ toast(/duplicate|unique/i.test(errMsg(e)) ? (lang==='zh'?'这天已经有假期':'Already a holiday on that day') : errMsg(e), 4000); }
+}
+async function tickHoliday(day, on){ try { await api.saveHoliday({day, counts_rl:on}, false); monthCache = {}; renderSet(); } catch(e){ toast(errMsg(e)); renderSet(); } }
+async function delHolidayUI(day){
+  if (!confirm(lang==='zh'?'确定删除这个假期？':'Delete this holiday?')) return;
+  try { await api.delHoliday(day); closeSheet(); monthCache = {}; toast('✓'); renderSet(); } catch(e){ toast(errMsg(e)); }
+}
+
 /* =================== PHONE NOTIFICATIONS =================== */
 const pushOK = () => !DEMO && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c=>c.charCodeAt(0))); };
@@ -903,6 +991,9 @@ function makeDemo(){
           if (!text) { const r = reqs.find(r=>r.staff_id===id && r.status==='approved' && k>=r.start_date && k<=r.end_date); if (r) { text='请假'; source='leave'; } }
           out.push({day:k, staff_id:id, short:sh[id], text, source}); } } return out; },
     async saveRoster(day, rows){ for (const r of rows) { if (r.text) man[day+r.staff_id]=r.text; else delete man[day+r.staff_id]; } },
+    async closures(){ return [{id:1,day:'2026-12-15',uses_rl:false,reason:null},{id:2,day:'2027-02-05',uses_rl:true,reason:'CNY 2027'},{id:3,day:'2027-02-06',uses_rl:true,reason:'CNY 2027'}]; },
+    async holidays(y){ return [{day:y+'-01-01',name_en:"New Year's Day",name_zh:'元旦',counts_rl:true},{day:y+'-02-06',name_en:'Chinese New Year',name_zh:'农历新年',counts_rl:true},{day:y+'-12-25',name_en:'Christmas',name_zh:'圣诞节',counts_rl:false}]; },
+    async saveClosure(){}, async delClosure(){}, async saveHoliday(){}, async delHoliday(){},
     async approve(id){ reqs.find(r=>r.id===id).status='approved'; }, async reject(id,n){ Object.assign(reqs.find(r=>r.id===id),{status:'rejected',decision_note:n}); },
     async cancel(id){ reqs.find(r=>r.id===id).status='cancelled'; }
   };
