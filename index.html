@@ -182,7 +182,13 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 @media (display-mode:standalone){
   header{padding-top:max(calc(env(safe-area-inset-top) + 10px), 40px)}
   body.landsm header{padding-top:max(calc(env(safe-area-inset-top) + 5px), 30px)}
-  #vLogin .login{padding-top:max(calc(env(safe-area-inset-top) + 9vh), calc(9vh + 30px))} }
+  #vLogin .login{padding-top:max(calc(env(safe-area-inset-top) + 9vh), calc(9vh + 30px))}
+  .tabs{padding-bottom:max(calc(env(safe-area-inset-bottom) + 6px), 52px)}
+  main{padding-bottom:max(calc(env(safe-area-inset-bottom) + 96px), 150px)}
+  .fab{bottom:max(calc(env(safe-area-inset-bottom) + 76px), 124px)}
+  .toast{bottom:max(calc(env(safe-area-inset-bottom) + 84px), 132px)}
+  .sheet{padding-bottom:max(calc(env(safe-area-inset-bottom) + 18px), 64px)}
+  body.landsm main{padding-bottom:max(calc(env(safe-area-inset-bottom) + 20px), 60px)} }
 .demo{background:#F2C14E;color:#2B2320;text-align:center;font-size:12px;padding:3px}
 .empty{text-align:center;color:var(--quiet);padding:30px 10px}
 .empty div{font-size:36px;margin-bottom:6px}
@@ -266,7 +272,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v14';
+const APP_VERSION   = 'hr-v15';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -771,6 +777,14 @@ async function pushState(){
 }
 function pushHelp(why){
   const zh = lang==='zh';
+  if ('Notification' in window && Notification.permission === 'granted') {
+    sheet(`<h3>🔔 ${zh?'通知还没连接好':'Notifications not connected yet'}</h3>
+      <div class="card" style="font-size:15px;line-height:1.6">${zh?'手机已经允许通知 ✓，但是连接通知服务时出了问题。请截图这一页发给 Claude。':'The phone already allows notifications ✓, but connecting to the notification service failed. Please screenshot this page for Claude.'}</div>
+      <div class="card" style="font-family:monospace;font-size:13px;word-break:break-all;color:#B00020">${esc(why)}<br>${esc(navigator.userAgent)}</div>
+      <button class="btn" onclick="closeSheet();pushOn()">${zh?'再试一次':'Try again'}</button>
+      <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+    return;
+  }
   sheet(`<h3>🔔 ${zh?'开启通知':'Turn on notifications'}</h3>
     <div class="card" style="font-size:15px;line-height:1.6">${zh?
       `手机没有让 app 开通知。请这样做：<br>1. 手机 <b>设定 / Settings</b> › <b>应用程式 / Apps</b> › <b>XYM HR</b>（找不到就选 <b>Chrome</b>）<br>2. <b>通知 / Notifications</b> › 打开 <b>允许</b><br>3. 回来 app，再按一次 <b>开启</b>`:
@@ -787,8 +801,10 @@ async function pushOn(){
     const perm = await Promise.race([Notification.requestPermission(), new Promise(r=>setTimeout(()=>r('timeout'), 8000))]);
     if (perm !== 'granted') { pushHelp('permission: ' + perm + ' / ' + Notification.permission); return; }
     const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_,no)=>setTimeout(()=>no(new Error('service worker not ready')), 8000))]);
-    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-    await api.savePush(sub);
+    let sub;
+    try { sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)}); }
+    catch(e){ throw new Error('step 2 subscribe: ' + (e && (e.name + ' ' + e.message) || e)); }
+    try { await api.savePush(sub); } catch(e){ throw new Error('step 3 save: ' + errMsg(e)); }
     try { reg.showNotification('XYM HR', {body: zh?'🔔 通知已开启':'🔔 Notifications are on', icon:'icon-192.png'}); } catch(e){}
     toast(zh?'🔔 通知已开启':'🔔 Notifications on'); $('pushCard')?.remove();
   } catch(e){ pushHelp(String(e && e.message || e)); }
