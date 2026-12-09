@@ -249,6 +249,8 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
       <div class="sec" style="margin-top:4px" data-t="teamBal"></div>
       <div class="card"><table class="bal" id="teamTbl"></table></div>
       <div class="note" data-t="teamNote"></div>
+      <button class="btn ghost" id="bExport" onclick="exportExcel()" style="margin-top:16px">⬇️ <span data-t="export"></span></button>
+      <div class="note" data-t="exportNote"></div>
     </section>
   </main>
   <button class="fab hide" id="bApply" onclick="openApply()" data-t="applyBtn"></button>
@@ -261,9 +263,10 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 <script>
 /* =================== SETTINGS (fill in after creating the Supabase project) =================== */
 const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';   // publishable key (public, safe in the page)
+const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
+const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v11';
+const APP_VERSION   = 'hr-v12';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -274,7 +277,7 @@ const T = {
   lgMine:'我的假',lgOthers:'同事请假',lgPending:'等批准',lgPH:'公共假期',lgClosed:'店休',
   applyBtn:'＋ 请假',myRequests:'我的申请',toApprove:'等待批准',teamBal:'全员假期余额',
   teamNote:'可用 = 截至今天已赚取、未使用的天数。点名字看每一笔请假。',menuCal:'📅 日历',menuMine:'🧾 我的假期',menuApprove:'✅ 批准请假',
-  menuTeam:'👥 全员余额',tCal:'排班',tMine:'我的假',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
+  menuTeam:'👥 全员余额',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'我的假',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
   types:{LEAVE:'年假/公假',SL:'病假',HL:'住院假',ML:'产假',PL:'陪产假',UL:'无薪假'},
   status:{pending:'等待批准',approved:'已批准',rejected:'不批准',cancelled:'已取消'},
   apply:'申请请假',type:'假期种类',from:'开始日期',to:'结束日期',halfDay:'半天',full:'全天',am:'上午',pm:'下午',
@@ -290,7 +293,7 @@ const T = {
   lgMine:'My leave',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
   applyBtn:'＋ Leave',myRequests:'My requests',toApprove:'Waiting for approval',teamBal:'Team leave balance',
   teamNote:'Available = days earned up to today and not yet used. Tap a name to see every leave.',menuCal:'📅 Calendar',menuMine:'🧾 My leave',menuApprove:'✅ Approve leave',
-  menuTeam:'👥 Team balance',tCal:'Roster',tMine:'My leave',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  menuTeam:'👥 Team balance',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'My leave',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   types:{LEAVE:'Annual / replacement',SL:'Sick',HL:'Hospitalisation',ML:'Maternity',PL:'Paternity',UL:'Unpaid'},
   status:{pending:'Waiting',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'},
   apply:'Apply for leave',type:'Type of leave',from:'From',to:'To',halfDay:'Half day',full:'Full day',am:'Morning',pm:'Afternoon',
@@ -345,7 +348,21 @@ const api = DEMO ? makeDemo() : {
   async upload(file){ const blob = await shrink(file); const path = `${me.id}/${Date.now()}.jpg`;
     const {error} = await sb.storage.from('mc').upload(path, blob, {contentType:'image/jpeg'}); if(error) throw error; return path; },
   async docUrl(path){ const {data,error} = await sb.storage.from('mc').createSignedUrl(path, 3600); if(error) throw error; return data.signedUrl; },
-  async apply(r){ const {error} = await sb.from('leave_requests').insert({...r, staff_id:me.id, days:0}); if(error) throw error; },
+  async apply(r){ const {data,error} = await sb.from('leave_requests').insert({...r, staff_id:me.id, days:0}).select('id').single(); if(error) throw error; return data?.id; },
+  async notify(kind, id){ try { await sb.functions.invoke('notify', {body:{kind, request_id:id}}); } catch(e){} },
+  async savePush(sub){ const j = sub.toJSON(); const {error} = await sb.from('push_subs').upsert({endpoint:j.endpoint, staff_id:me.id, p256dh:j.keys.p256dh, auth:j.keys.auth},{onConflict:'endpoint'}); if(error) throw error; },
+  async dropPush(endpoint){ await sb.from('push_subs').delete().eq('endpoint', endpoint); },
+  async exportAll(){
+    const q = async (pr) => { const {data,error} = await pr; if(error) throw error; return data||[]; };
+    return {
+      req: await q(sb.from('leave_requests').select('*, staff:staff!leave_requests_staff_id_fkey(code,nickname)').order('start_date')),
+      led: await q(sb.from('leave_ledger').select('*, staff:staff!leave_ledger_staff_id_fkey(code,nickname)').order('created_at')),
+      bal: await q(sb.rpc('balances',{p_on:todayISO(), p_staff:null})),
+      ros: await q(sb.from('roster_entries').select('day,text,staff:staff!roster_entries_staff_id_fkey(code,nickname)').order('day')),
+      ph:  await q(sb.from('public_holidays').select('*').order('day')),
+      cl:  await q(sb.from('outlet_closures').select('*').order('day')),
+      st:  await q(sb.from('staff').select('code,name,nickname,position,role,start_date,end_date,rest_weekday,rest_mode,active').order('code')) };
+  },
   async staffList(){ const {data,error} = await sb.from('staff').select('id,short,nickname,color,role').not('role','in','(owner,viewer)'); if(error) throw error; return data; },
   async roster(from,to){ const {data,error} = await sb.rpc('roster_month',{p_from:from,p_to:to}); if(error) throw error; return data; },
   async saveRoster(day, rows){
@@ -353,8 +370,8 @@ const api = DEMO ? makeDemo() : {
     const del = rows.filter(r=>!r.text).map(r=>r.staff_id);
     if (put.length){ const {error} = await sb.from('roster_entries').upsert(put,{onConflict:'day,staff_id'}); if(error) throw error; }
     if (del.length){ const {error} = await sb.from('roster_entries').delete().eq('day',day).in('staff_id',del); if(error) throw error; } },
-  async approve(id){ const {error} = await sb.rpc('approve_leave',{p_id:id}); if(error) throw error; },
-  async reject(id,note){ const {error} = await sb.rpc('reject_leave',{p_id:id, p_note:note||null}); if(error) throw error; },
+  async approve(id){ const {error} = await sb.rpc('approve_leave',{p_id:id}); if(error) throw error; this.notify('decided', id); },
+  async reject(id,note){ const {error} = await sb.rpc('reject_leave',{p_id:id, p_note:note||null}); if(error) throw error; this.notify('decided', id); },
   async cancel(id){ const {error} = await sb.rpc('cancel_leave',{p_id:id}); if(error) throw error; }
 };
 function loadScript(src){ return new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>no(new Error(t('offline'))); document.head.appendChild(s); }); }
@@ -425,7 +442,7 @@ function enterApp(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('hAv').textContent = initials(me);
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
-  loadStaff().then(()=>{ setPage('cal'); updateBadge(); });
+  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
 }
 
 /* =================== LANGUAGE =================== */
@@ -462,9 +479,15 @@ function openMenu(){
   sheet(`<div class="profile"><button class="avatar">${esc(initials(me))}</button><div style="flex:1"><b style="font-size:17px">${esc(me.nickname||me.name)}</b><div class="sub">${esc(me.code)} · ${roleTxt}</div></div></div>
    <div class="card menu" style="padding:2px 12px">
     <a href="#" onclick="closeSheet();toggleLang();return false">🌐 ${t('lang')}</a>
+    <a href="#" id="mPush" onclick="return false">🔔 …</a>
     <a href="#" onclick="closeSheet();refresh();return false">⟳ ${lang==='zh'?'更新资料':'Refresh'}</a>
     <a href="#" class="red" onclick="logout();return false">⎋ ${t('menuLogout')}</a>
    </div><div class="sub" style="text-align:center;margin-top:8px">${APP_VERSION}</div>`);
+  pushState().then(st => { const a = $('mPush'); if (!a) return;
+    const L = {on:['🔔 通知：已开启 (按一下关闭)','🔔 Notifications: on (tap to turn off)'], off:['🔕 开启手机通知','🔕 Turn on phone notifications'],
+               denied:['🔕 通知被手机挡住 – 去手机设置 › App › 通知 开启','🔕 Blocked – allow notifications in phone settings'], na:['🔕 这部手机不支持通知 (iPhone 要先加到主屏幕)','🔕 Not supported here (iPhone: add to Home Screen first)']}[st];
+    a.textContent = L[lang==='zh'?0:1];
+    a.onclick = () => { closeSheet(); if (st==='on') pushOff(); else if (st==='off') pushOn(); return false; }; });
 }
 async function logout(){ closeSheet(); await api.logout(); me=null; monthCache={}; showLogin(); }
 async function updateBadge(){
@@ -659,7 +682,8 @@ async function apSubmit(){
   $('apGo').disabled = true;
   try {
     let doc_path = null; if (ap.file) doc_path = await api.upload(ap.file);
-    await api.apply({type:ap.type, start_date:s, end_date:e, half:ap.half, reason:$('apR').value.trim()||null, doc_path});
+    const newId = await api.apply({type:ap.type, start_date:s, end_date:e, half:ap.half, reason:$('apR').value.trim()||null, doc_path});
+    if (newId && api.notify) api.notify('new', newId);
     closeSheet(); toast(t('submitted')); monthCache={}; renderMonth();
   } catch(err){ toast(errMsg(err), 4000); $('apGo').disabled = false; }
 }
@@ -734,6 +758,56 @@ async function openHistory(id, name){
         <div class="k">${t('types')[r.type]}${r.half?' · '+(r.half==='AM'?t('am'):t('pm')):''} · ${num(r.days)} ${t('days')}${r.reason?' · '+esc(r.reason):''}</div></div>
         <span class="st ${r.status}">${t('status')[r.status]}</span></div>`).join('') || '<div class="note">–</div>';
   } catch(e){ $('hist').textContent = errMsg(e); }
+}
+
+/* =================== PHONE NOTIFICATIONS =================== */
+const pushOK = () => !DEMO && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c=>c.charCodeAt(0))); };
+async function pushState(){
+  if (!pushOK()) return 'na';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+async function pushOn(){
+  try {
+    if (await Notification.requestPermission() !== 'granted') { toast(lang==='zh'?'手机没有允许通知':'Notifications not allowed on this phone', 4000); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
+    await api.savePush(sub); toast(lang==='zh'?'🔔 通知已开启':'🔔 Notifications on'); $('pushCard')?.remove();
+  } catch(e){ toast(errMsg(e), 5000); }
+}
+async function pushOff(){
+  try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (sub) { await api.dropPush(sub.endpoint); await sub.unsubscribe(); } toast(lang==='zh'?'通知已关闭':'Notifications off'); } catch(e){ toast(errMsg(e)); }
+}
+async function pushPrompt(){   // one friendly card on the roster page until notifications are on
+  if (await pushState() !== 'off' || localStorage.getItem('pushLater') === todayISO()) return;
+  const msg = me.role==='owner' ? (lang==='zh'?'有人申请请假时，手机会通知你':'Get a phone alert when someone applies for leave')
+                                : (lang==='zh'?'请假批准了，手机会通知你':'Get a phone alert when your leave is approved');
+  const el = document.createElement('div'); el.id = 'pushCard'; el.className = 'banner';
+  el.innerHTML = `<span>🔔</span><span style="flex:1">${msg}</span><button class="small-btn" onclick="event.stopPropagation();pushOn()">${lang==='zh'?'开启':'Turn on'}</button><button class="small-btn" style="color:var(--quiet)" onclick="event.stopPropagation();try{localStorage.setItem('pushLater','${todayISO()}')}catch(e){};this.parentNode.remove()">✕</button>`;
+  $('pCal').prepend(el);
+}
+
+/* =================== EXCEL BACKUP =================== */
+async function exportExcel(){
+  const b = $('bExport'); b.disabled = true; b.firstElementChild.textContent = '…';
+  try {
+    if (!window.XLSX) await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    const d = await api.exportAll(); const who = x => x.staff ? `${x.staff.nickname} (${x.staff.code})` : '';
+    const wb = XLSX.utils.book_new();
+    const add = (name, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{'-':'(none)'}]), name);
+    add('Leave requests', d.req.map(r=>({Staff:who(r), Type:r.type, From:r.start_date, To:r.end_date, Half:r.half||'', Days:Number(r.days), Status:r.status, Reason:r.reason||'', 'Decision note':r.decision_note||'', 'MC photo':r.doc_path?'yes':'', Applied:(r.created_at||'').slice(0,16).replace('T',' '), Decided:(r.decided_at||'').slice(0,16).replace('T',' ')})));
+    add('Balances today', d.bal.map(r=>({Staff:r.who, Year:r.leave_year, Bucket:r.bucket, Earned:Number(r.earned_days), Used:Number(r.used_days), Left:Number(r.avail_days)})));
+    add('Leave ledger', d.led.map(r=>({Staff:who(r), Year:r.leave_year, Bucket:r.bucket, Days:Number(r.days), Kind:r.kind, Note:r.note||'', 'Request id':r.request_id||'', Date:(r.created_at||'').slice(0,10)})));
+    add('Roster (typed)', d.ros.map(r=>({Day:r.day, Staff:who(r), Text:r.text})));
+    add('Public holidays', d.ph.map(r=>({Day:r.day, Name:r.name_en, 中文:r.name_zh||'', 'Earns replacement':r.counts_rl?'yes':'', Note:r.note||''})));
+    add('Closures', d.cl.map(r=>({Day:r.day, Outlet:r.outlet, Reason:r.reason||''})));
+    add('Staff', d.st);
+    XLSX.writeFile(wb, `XYM HR backup ${todayISO()}.xlsx`);
+  } catch(e){ toast(errMsg(e), 5000); }
+  b.disabled = false; b.firstElementChild.textContent = t('export');
 }
 
 /* =================== SHEET =================== */
