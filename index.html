@@ -128,7 +128,7 @@ body.landsm .legend{margin-top:8px}
 .fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:7;border:0;border-radius:28px;background:var(--red);color:#fff;font-weight:800;font-size:15px;padding:14px 20px;box-shadow:0 6px 18px rgba(142,36,36,.4)}
 /* sheets */
 .veil{position:fixed;inset:0;background:rgba(30,18,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
-.sheet{background:var(--bg);width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);animation:up .2s ease-out}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:22px 22px 0 0;padding:10px 16px max(calc(env(safe-area-inset-bottom) + 18px), 56px);animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}}
 .sheet h3{margin:4px 0 12px;font-size:19px;color:var(--ink);font-weight:800}
@@ -266,7 +266,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v12';
+const APP_VERSION   = 'hr-v14';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -769,13 +769,29 @@ async function pushState(){
   const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
+function pushHelp(why){
+  const zh = lang==='zh';
+  sheet(`<h3>🔔 ${zh?'开启通知':'Turn on notifications'}</h3>
+    <div class="card" style="font-size:15px;line-height:1.6">${zh?
+      `手机没有让 app 开通知。请这样做：<br>1. 手机 <b>设定 / Settings</b> › <b>应用程式 / Apps</b> › <b>XYM HR</b>（找不到就选 <b>Chrome</b>）<br>2. <b>通知 / Notifications</b> › 打开 <b>允许</b><br>3. 回来 app，再按一次 <b>开启</b>`:
+      `The phone is not letting the app show notifications:<br>1. Phone <b>Settings</b> › <b>Apps</b> › <b>XYM HR</b> (or <b>Chrome</b> if not listed)<br>2. <b>Notifications</b> › turn <b>Allow</b> on<br>3. Come back and tap <b>Turn on</b> again`}</div>
+    <div class="sub" style="margin:8px 4px">${esc(why)}</div>
+    <button class="btn" onclick="closeSheet();pushOn()">${zh?'再试一次':'Try again'}</button>
+    <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
 async function pushOn(){
+  const zh = lang==='zh';
+  if (!pushOK()) { pushHelp('not supported (' + (('PushManager' in window)?'':'no push ') + (('Notification' in window)?'':'no notification') + ')'); return; }
+  toast(zh?'请按「允许」…':'Tap "Allow"…', 3000);
   try {
-    if (await Notification.requestPermission() !== 'granted') { toast(lang==='zh'?'手机没有允许通知':'Notifications not allowed on this phone', 4000); return; }
-    const reg = await navigator.serviceWorker.ready;
+    const perm = await Promise.race([Notification.requestPermission(), new Promise(r=>setTimeout(()=>r('timeout'), 8000))]);
+    if (perm !== 'granted') { pushHelp('permission: ' + perm + ' / ' + Notification.permission); return; }
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_,no)=>setTimeout(()=>no(new Error('service worker not ready')), 8000))]);
     const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC)});
-    await api.savePush(sub); toast(lang==='zh'?'🔔 通知已开启':'🔔 Notifications on'); $('pushCard')?.remove();
-  } catch(e){ toast(errMsg(e), 5000); }
+    await api.savePush(sub);
+    try { reg.showNotification('XYM HR', {body: zh?'🔔 通知已开启':'🔔 Notifications are on', icon:'icon-192.png'}); } catch(e){}
+    toast(zh?'🔔 通知已开启':'🔔 Notifications on'); $('pushCard')?.remove();
+  } catch(e){ pushHelp(String(e && e.message || e)); }
 }
 async function pushOff(){
   try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
