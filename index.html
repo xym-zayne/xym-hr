@@ -272,7 +272,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v15';
+const APP_VERSION   = 'hr-v16';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -418,6 +418,26 @@ let _lastCompact = null;
 function onResize(){ layout(); const c = compact(); if (c!==_lastCompact && rosterCache?.ros) drawRoster(); _lastCompact = c; }
 addEventListener('resize', onResize); addEventListener('orientationchange', ()=>setTimeout(onResize,200));
 document.addEventListener('fullscreenchange', ()=>{ if (!document.fullscreenElement && rotState==='lock') { rotState=null; setTimeout(onResize,200); } });
+
+/* =================== AUTO UPDATE =================== */
+// When a new version is uploaded to GitHub, the app notices by itself (on open/return and every 15 min)
+async function checkUpdate(){
+  if (DEMO || !navigator.onLine || $('sheetHost').innerHTML) return;
+  try {
+    const html = await (await fetch('index.html?u=' + Date.now(), {cache:'no-store'})).text();
+    const v = (html.match(/APP_VERSION\s*=\s*'([^']+)'/)||[])[1];
+    if (v && v !== APP_VERSION && !$('updBar')) {
+      const el = document.createElement('div'); el.id = 'updBar'; el.className = 'banner';
+      el.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 60px);z-index:30;margin:0;box-shadow:var(--shadow)';
+      el.innerHTML = `<span>⬆️</span><span style="flex:1">${lang==='zh'?'有新版本 '+v+' – 按这里更新':'New version '+v+' – tap to update'}</span><span class="go">›</span>`;
+      el.onclick = async () => { try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch(e){} location.reload(); };
+      document.body.appendChild(el);
+    }
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setInterval(checkUpdate, 15*60*1000);
+setTimeout(checkUpdate, 5000);
 
 /* =================== START =================== */
 (async function start(){
