@@ -128,7 +128,7 @@ body.landsm .legend{margin-top:8px}
 .fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:7;border:0;border-radius:28px;background:var(--red);color:#fff;font-weight:800;font-size:15px;padding:14px 20px;box-shadow:0 6px 18px rgba(142,36,36,.4)}
 /* sheets */
 .veil{position:fixed;inset:0;background:rgba(30,18,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
-.sheet{background:var(--bg);width:100%;max-width:560px;max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:22px 22px 0 0;padding:10px 16px max(calc(env(safe-area-inset-bottom) + 18px), 56px);animation:up .2s ease-out}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:22px 22px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}}
 .sheet h3{margin:4px 0 12px;font-size:19px;color:var(--ink);font-weight:800}
@@ -179,16 +179,6 @@ body.rot #vApp{position:fixed;top:0;left:100vw;width:100vh;height:100vw;overflow
 body.rot header{position:static}
 .rotb{border:0;background:#fff;border-radius:12px;height:40px;padding:0 11px;color:var(--red);font-size:13.5px;font-weight:700;box-shadow:var(--shadow);white-space:nowrap}
 body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
-@media (display-mode:standalone){
-  header{padding-top:max(calc(env(safe-area-inset-top) + 10px), 40px)}
-  body.landsm header{padding-top:max(calc(env(safe-area-inset-top) + 5px), 30px)}
-  #vLogin .login{padding-top:max(calc(env(safe-area-inset-top) + 9vh), calc(9vh + 30px))}
-  .tabs{padding-bottom:max(calc(env(safe-area-inset-bottom) + 6px), 52px)}
-  main{padding-bottom:max(calc(env(safe-area-inset-bottom) + 96px), 150px)}
-  .fab{bottom:max(calc(env(safe-area-inset-bottom) + 76px), 124px)}
-  .toast{bottom:max(calc(env(safe-area-inset-bottom) + 84px), 132px)}
-  .sheet{padding-bottom:max(calc(env(safe-area-inset-bottom) + 18px), 64px)}
-  body.landsm main{padding-bottom:max(calc(env(safe-area-inset-bottom) + 20px), 60px)} }
 .demo{background:#F2C14E;color:#2B2320;text-align:center;font-size:12px;padding:3px}
 .empty{text-align:center;color:var(--quiet);padding:30px 10px}
 .empty div{font-size:36px;margin-bottom:6px}
@@ -272,7 +262,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v16';
+const APP_VERSION   = 'hr-v17';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
