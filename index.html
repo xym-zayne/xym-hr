@@ -241,6 +241,7 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
     </section>
 
     <!-- all balances (managers) -->
+    <section id="pGrow" class="hide"><div id="growBody"></div></section>
     <section id="pSet" class="hide">
       <div class="sec" style="margin-top:4px">🔒 <span data-t="setCl"></span></div>
       <div class="note" data-t="setClNote"></div>
@@ -273,7 +274,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v18';
+const APP_VERSION   = 'hr-v20';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -284,7 +285,7 @@ const T = {
   lgMine:'我的假',lgOthers:'同事请假',lgPending:'等批准',lgPH:'公共假期',lgClosed:'店休',
   applyBtn:'＋ 请假',myRequests:'我的申请',toApprove:'等待批准',teamBal:'全员假期余额',
   teamNote:'可用 = 截至今天已赚取、未使用的天数。点名字看每一笔请假。',menuCal:'📅 日历',menuMine:'🧾 我的假期',menuApprove:'✅ 批准请假',
-  menuTeam:'👥 全员余额',tSet:'设定',setCl:'店休日',setClNote:'「用补假」= 那天每个员工用掉 1 天补假（例如过年）。普通店休算进每月 4 天休息。',setClAdd:'加店休日',setPh:'公共假期',setPhNote:'打勾 = 这天过了，每人得 1 天补假（每年选 11 天）。',setPhAdd:'加假期',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'我的假',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
+  menuTeam:'👥 全员余额',tSet:'设定',tGrow:'成长',setCl:'店休日',setClNote:'「用补假」= 那天每个员工用掉 1 天补假（例如过年）。普通店休算进每月 4 天休息。',setClAdd:'加店休日',setPh:'公共假期',setPhNote:'打勾 = 这天过了，每人得 1 天补假（每年选 11 天）。',setPhAdd:'加假期',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'我的假',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
   types:{LEAVE:'年假/公假',SL:'病假',HL:'住院假',ML:'产假',PL:'陪产假',UL:'无薪假'},
   status:{pending:'等待批准',approved:'已批准',rejected:'不批准',cancelled:'已取消'},
   apply:'申请请假',type:'假期种类',from:'开始日期',to:'结束日期',halfDay:'半天',full:'全天',am:'上午',pm:'下午',
@@ -300,7 +301,7 @@ const T = {
   lgMine:'My leave',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
   applyBtn:'＋ Leave',myRequests:'My requests',toApprove:'Waiting for approval',teamBal:'Team leave balance',
   teamNote:'Available = days earned up to today and not yet used. Tap a name to see every leave.',menuCal:'📅 Calendar',menuMine:'🧾 My leave',menuApprove:'✅ Approve leave',
-  menuTeam:'👥 Team balance',tSet:'Settings',setCl:'Closing days',setClNote:'"Uses replacement leave" = every staff member uses 1 replacement day (e.g. CNY). Normal closing days count toward the 4 monthly rest days.',setClAdd:'Add closing day',setPh:'Public holidays',setPhNote:'Ticked = each staff member earns 1 replacement day when it passes (pick 11 a year).',setPhAdd:'Add holiday',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'My leave',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  menuTeam:'👥 Team balance',tSet:'Settings',tGrow:'Growth',setCl:'Closing days',setClNote:'"Uses replacement leave" = every staff member uses 1 replacement day (e.g. CNY). Normal closing days count toward the 4 monthly rest days.',setClAdd:'Add closing day',setPh:'Public holidays',setPhNote:'Ticked = each staff member earns 1 replacement day when it passes (pick 11 a year).',setPhAdd:'Add holiday',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'My leave',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   types:{LEAVE:'Annual / replacement',SL:'Sick',HL:'Hospitalisation',ML:'Maternity',PL:'Paternity',UL:'Unpaid'},
   status:{pending:'Waiting',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'},
   apply:'Apply for leave',type:'Type of leave',from:'From',to:'To',halfDay:'Half day',full:'Full day',am:'Morning',pm:'Afternoon',
@@ -478,7 +479,7 @@ function enterApp(){
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   if (api.settle) api.settle();
-  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
+  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set','grow'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
 }
 
 /* =================== LANGUAGE =================== */
@@ -494,11 +495,11 @@ function toggleLang(){ lang = lang==='zh' ? 'en' : 'zh'; localStorage.setItem('x
 /* =================== PAGES & MENU =================== */
 function setPage(p){
   page = p;
-  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team'],['pSet','set']]) $(id).classList.toggle('hide', k!==p);
-  $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam'), set:t('tSet')}[p] || 'BSD';
+  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow']]) $(id).classList.toggle('hide', k!==p);
+  $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam'), set:t('tSet'), grow:t('tGrow')}[p] || 'BSD';
   $('bApply').classList.toggle('hide', ['owner','viewer'].includes(me.role) || !['cal','mine'].includes(p));
   drawTabs();
-  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet();
+  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow();
   window.scrollTo(0,0);
 }
 function drawTabs(){
@@ -507,6 +508,7 @@ function drawTabs(){
   if (!owner) tabs.push(['mine','🧾',t('tMine')]);
   if (owner) tabs.push(['approve','✅',t('tAp'),pendingCount]);
   if (mgr) tabs.push(['team','👥',t('tTeam')]);
+  if (me.role!=='viewer') tabs.push(['grow','🌱',t('tGrow')]);
   if (owner) tabs.push(['set','⚙️',t('tSet')]);
   $('tabs').innerHTML = tabs.map(([k,ic,l,n])=>`<button class="${page===k?'on':''}" onclick="setPage('${k}')"><span class="ic">${ic}</span>${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('');
 }
@@ -517,6 +519,7 @@ function openMenu(){
    <div class="card menu" style="padding:2px 12px">
     <a href="#" onclick="closeSheet();toggleLang();return false">🌐 ${t('lang')}</a>
     <a href="#" id="mPush" onclick="return false">🔔 …</a>
+    <a href="#" onclick="closeSheet();pushTest();return false">🧪 ${lang==='zh'?'发测试通知给自己':'Send me a test notification'}</a>
     <a href="#" onclick="closeSheet();refresh();return false">⟳ ${lang==='zh'?'更新资料':'Refresh'}</a>
     <a href="#" class="red" onclick="logout();return false">⎋ ${t('menuLogout')}</a>
    </div><div class="sub" style="text-align:center;margin-top:8px">${APP_VERSION}</div>`);
@@ -797,6 +800,103 @@ async function openHistory(id, name){
   } catch(e){ $('hist').textContent = errMsg(e); }
 }
 
+/* =================== 成长: career ladder + training =================== */
+let G = null;   // cache {pos, mods, team, tr}
+const posName = c => { const p = G?.pos.find(x=>x.code===c); return p ? (lang==='zh' ? p.name_zh : p.name_en) : '–'; };
+const addMonths = (k, n) => { const d = parse(k); d.setMonth(d.getMonth()+n); return iso(d); };
+async function loadGrow(){
+  const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
+  if (DEMO) return G = demoGrow();
+  G = { pos: await q(sb.from('positions').select('*').order('seq')),
+        mods: await q(sb.from('training_modules').select('*').order('sort')),
+        team: await q(sb.from('staff').select('id,code,nickname,name,role,position_code,grade,position_since,join_date,active').eq('active',true).not('role','in','(owner,viewer)').order('code')),
+        tr:   await q(sb.from('staff_training').select('*')) };
+  return G;
+}
+function modsFor(pc){ return G.mods.filter(m=>m.position_code===pc).sort((a,b)=>a.sort-b.sort); }
+function nextPos(pc){ const p = G.pos.find(x=>x.code===pc); return p && G.pos.find(x=>x.seq===p.seq+1); }
+function progress(sid, pc){ const ms = modsFor(pc); const done = ms.filter(m=>G.tr.some(t=>t.staff_id===sid && t.module_code===m.code)).length; return [done, ms.length]; }
+function bar(done, total, col){ const pct = total ? Math.round(done*100/total) : 0;
+  return `<div style="background:var(--line);border-radius:6px;height:8px;overflow:hidden;margin:6px 0 2px"><div style="width:${pct}%;height:100%;background:${col||'var(--green)'}"></div></div><div class="sub">${done}/${total} ${lang==='zh'?'完成':'done'}</div>`; }
+function gradeDots(g){ return [1,2,3,4,5].map(i=>`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;background:${i<=g?'#F2B53C':'rgba(255,255,255,.25)'}"></span>`).join(''); }
+function modList(sid, pc, canTick){
+  const zh = lang==='zh';
+  return modsFor(pc).map(m=>{ const t = G.tr.find(x=>x.staff_id===sid && x.module_code===m.code);
+    return `<label class="item" style="cursor:${canTick?'pointer':'default'};margin:6px 0">
+      <input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${t?'checked':''} ${canTick?'':'disabled'} onchange="tickModule('${sid}','${m.code}',this.checked)">
+      <div style="flex:1"><b>${esc(m.code)}</b> ${esc(zh?m.title_zh:m.title_en)}
+        <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((m.how||'') + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${m.sign_by}`:''))}</div></div></label>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
+}
+async function renderGrow(){
+  const zh = lang==='zh', el = $('growBody'); el.innerHTML = `<div class="note">…</div>`;
+  try { await loadGrow(); } catch(e){ el.textContent = errMsg(e); return; }
+  let h = '';
+  const mine = G.team.find(s=>s.id===me.id);
+  if (mine && mine.position_code) {
+    const p = G.pos.find(x=>x.code===mine.position_code), nx = nextPos(mine.position_code);
+    const [d,t] = progress(mine.id, mine.position_code);
+    const review = mine.position_since ? addMonths(mine.position_since, p.eval_months) : null;
+    h += `<div class="card hero"><div class="sub">${zh?'我的职位':'My position'}</div>
+      <div style="font-size:26px;font-weight:800">${esc(posName(mine.position_code))}</div>
+      <div style="margin:4px 0 2px">${gradeDots(mine.grade)} <span class="sub">${zh?'级别':'Grade'} ${mine.grade}/5</span></div>
+      <div class="tiles">${review?`<div class="tile"><b>${fmtDay(review).split(' ·')[0]}</b><span>${zh?'下次考核':'Next review'}</span></div>`:''}
+        <div class="tile"><b>${d}/${t}</b><span>${zh?'这级课程':'This level training'}</span></div></div></div>
+      <div class="sec">📚 ${zh?'这一级要学的':'Training for this level'}</div>${bar(d,t)}${modList(mine.id, mine.position_code, false)}`;
+    if (nx) { const [d2,t2] = progress(mine.id, nx.code);
+      h += `<div class="sec">⬆️ ${zh?'下一级：':'Next: '}${esc(zh?nx.name_zh:nx.name_en)}</div>
+        <div class="note">${zh?'这一级的课程完成 + 考核分数够，就可以申请升级。可以先学下一级的课程。':'Finish this level\'s training and score well in reviews to apply. You can start on the next level\'s modules early.'}</div>${bar(d2,t2,'#E9B949')}${modList(mine.id, nx.code, false)}`; }
+  }
+  if (['owner','supervisor'].includes(me.role)) {
+    h += `<div class="sec">👥 ${zh?'团队成长':'Team growth'}</div>`;
+    h += G.team.filter(s=>s.id!==me.id || me.role==='owner').map(s=>{ const [d,t] = s.position_code ? progress(s.id, s.position_code) : [0,0];
+      const p = G.pos.find(x=>x.code===s.position_code);
+      return `<div class="card" style="cursor:pointer" onclick="openGrowStaff('${s.id}')"><div class="split">
+        <div><b style="font-size:16px"><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</b>
+          <div class="sub">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5${me.role==='owner'&&p?` · RM${(+p.base+(s.grade-1)*p.step).toLocaleString()}`:''}</div></div>
+        <span class="sub">›</span></div>${bar(d,t)}</div>`; }).join('');
+    if (me.role==='owner') h += `<div class="sec">🪜 ${zh?'职级与薪级表':'Ladder & pay bands'}</div><div class="card" style="padding:6px 10px"><table class="bal"><tr><th>${zh?'职位':'Position'}</th><th>${zh?'级别 1 – 5 (RM)':'Grade 1 – 5 (RM)'}</th><th>${zh?'考核':'Review'}</th></tr>` +
+      G.pos.map(p=>`<tr><td><b>${esc(zh?p.name_zh:p.name_en)}</b></td><td>${(+p.base).toLocaleString()} – ${(+p.base+4*p.step).toLocaleString()}</td><td>${p.eval_months}${zh?' 个月':' mo'}</td></tr>`).join('') + `</table></div>`;
+  }
+  if (!h) h = `<div class="empty"><div>🌱</div>${zh?'还没有设定职位':'No position set yet'}</div>`;
+  el.innerHTML = h;
+}
+function openGrowStaff(sid){
+  const zh = lang==='zh', s = G.team.find(x=>x.id===sid), owner = me.role==='owner';
+  const nx = s.position_code && nextPos(s.position_code);
+  sheet(`<h3><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</h3>
+    ${owner ? `<div class="card">
+      <label class="field"><span>${zh?'职位':'Position'}</span><select id="gPos">${G.pos.map(p=>`<option value="${p.code}" ${p.code===s.position_code?'selected':''}>${esc(zh?p.name_zh:p.name_en)} · RM${(+p.base).toLocaleString()}–${(+p.base+4*p.step).toLocaleString()}</option>`).join('')}</select></label>
+      <label class="field"><span>${zh?'级别 (1–5)':'Grade (1–5)'}</span><select id="gGr">${[1,2,3,4,5].map(g=>`<option ${g===s.grade?'selected':''}>${g}</option>`).join('')}</select></label>
+      <label class="field"><span>${zh?'这个职位开始日期':'In this position since'}</span><input type="date" id="gSince" value="${s.position_since||''}"></label>
+      <button class="btn" onclick="saveGrowStaff('${s.id}')">${t('rSave')}</button></div>`
+    : `<div class="note">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5</div>`}
+    <div class="sec">📚 ${esc(posName(s.position_code))}</div>${s.position_code?modList(s.id, s.position_code, true):''}
+    ${nx?`<div class="sec">⬆️ ${esc(zh?nx.name_zh:nx.name_en)}</div>${modList(s.id, nx.code, true)}`:''}
+    <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
+async function tickModule(sid, code, on){
+  try {
+    if (DEMO) { if (on) G.tr.push({staff_id:sid, module_code:code, passed_on:todayISO()}); else G.tr = G.tr.filter(x=>!(x.staff_id===sid&&x.module_code===code)); }
+    else if (on) { const {error} = await sb.from('staff_training').upsert({staff_id:sid, module_code:code, passed_on:todayISO()}); if (error) throw error; G.tr.push({staff_id:sid, module_code:code, passed_on:todayISO()}); }
+    else { const {error} = await sb.from('staff_training').delete().eq('staff_id',sid).eq('module_code',code); if (error) throw error; G.tr = G.tr.filter(x=>!(x.staff_id===sid&&x.module_code===code)); }
+    toast(on ? '✓' : '–'); renderGrow();
+  } catch(e){ toast(errMsg(e), 4000); }
+}
+async function saveGrowStaff(sid){
+  const r = {position_code:$('gPos').value, grade:+$('gGr').value, position_since:$('gSince').value||null};
+  try { if (!DEMO) { const {error} = await sb.from('staff').update(r).eq('id', sid); if (error) throw error; }
+        Object.assign(G.team.find(x=>x.id===sid), r); closeSheet(); toast('✓'); renderGrow(); }
+  catch(e){ toast(errMsg(e), 4000); }
+}
+function demoGrow(){
+  const P=[['JC',1,'见习员工','Junior Crew',3,1800,30],['CR',2,'员工','Crew',3,1950,30],['SC',3,'资深员工','Senior Crew',3,2100,30],['ASUP',4,'副主管','Assistant Supervisor',6,2250,50],['SUP',5,'主管','Supervisor',6,2500,100],['SSUP',6,'资深主管','Senior Supervisor',6,3000,100],['AM',7,'副经理','Assistant Manager',12,3500,200],['MGR',8,'经理','Manager',12,4500,250],['SM',9,'资深 / 区域经理','Senior / Area Manager',12,5750,300]]
+    .map(([code,seq,name_zh,name_en,eval_months,base,step])=>({code,seq,name_zh,name_en,eval_months,base,step}));
+  const M=[['T1','JC','入职：店规、制服、卫生、安全、请假与薪水规则'],['T2','JC','服务流程与招呼客人'],['T3','JC','POS 基本：下单、付款、TNG'],['T4','JC','清洁与打烊清单'],['T4b','JC','食品处理课程 + 伤寒针'],['T5','CR','菜单与每道菜'],['T6','CR','菜单上的饮料（会做）'],['T7','CR','外卖平台：接单、打包、交单'],['T8','CR','分单、退款、取消'],['T17','SUP','在 HR app 排班与查假'],['T18','SUP','月底点货'],['T20b','SSUP','带出一位能接班的主管']]
+    .map(([code,position_code,title_zh],i)=>({code,position_code,title_zh,title_en:title_zh,sort:i,how:'跟资深员工 2 星期',sign_by:'主管'}));
+  return {pos:P, mods:M, team:[{id:'b',nickname:'Becky',role:'supervisor',position_code:'SUP',grade:5,position_since:'2026-12-01'},{id:'y',nickname:'Yee Voon',role:'staff',position_code:'CR',grade:2,position_since:'2026-12-01'},{id:'w',nickname:'Wen Xuan',role:'staff',position_code:'JC',grade:4,position_since:'2026-12-01'}],
+          tr:[{staff_id:'w',module_code:'T1',passed_on:'2026-12-01'},{staff_id:'w',module_code:'T2',passed_on:'2026-12-01'},{staff_id:'y',module_code:'T1',passed_on:'2026-12-01'},{staff_id:'y',module_code:'T5',passed_on:'2026-12-01'}]};
+}
+
 /* =================== SETTINGS: closing days + holidays (owner) =================== */
 let phYear = null;
 const fmtDay = k => { const d = parse(k); return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} · ${(lang==='zh'?['日','一','二','三','四','五','六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[d.getDay()]}`; };
@@ -911,7 +1011,26 @@ async function pushOff(){
   try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
     if (sub) { await api.dropPush(sub.endpoint); await sub.unsubscribe(); } toast(lang==='zh'?'通知已关闭':'Notifications off'); } catch(e){ toast(errMsg(e)); }
 }
+async function pushTest(){
+  const zh = lang==='zh';
+  if (DEMO) { toast('demo'); return; }
+  if (await pushState() !== 'on') { toast(zh?'这部手机还没开启通知，先按「开启」':'Turn on notifications on this phone first', 4000); return; }
+  toast(zh?'发送中…':'Sending…');
+  try {
+    const {data, error} = await sb.functions.invoke('notify', {body:{kind:'test', request_id:null}});
+    if (error) { let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch(e){}
+      sheet(`<h3>❌ ${zh?'通知服务出错':'Notification service error'}</h3><div class="card" style="font-family:monospace;font-size:13px;word-break:break-all;color:#B00020">${esc(m)}</div><div class="note">${zh?'请截图发给 Claude':'Screenshot this for Claude'}</div><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`); return; }
+    if (!data || !data.sent) toast(zh?'服务正常，但这个帐号没有登记的手机。请按「开启」再试。':'Service OK, but no phone registered for this account. Tap Turn on and retry.', 6000);
+    else toast(zh?`✓ 已发出 ${data.sent} 个，几秒内会收到`:`✓ Sent to ${data.sent} phone(s)`, 5000);
+  } catch(e){ toast(errMsg(e), 5000); }
+}
+async function pushResave(){   // this phone's notifications follow whoever is logged in
+  try { if (!pushOK() || Notification.permission !== 'granted') return;
+        const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+        if (sub) await api.savePush(sub); } catch(e){}
+}
 async function pushPrompt(){   // one friendly card on the roster page until notifications are on
+  pushResave();
   if (await pushState() !== 'off' || localStorage.getItem('pushLater') === todayISO()) return;
   const msg = me.role==='owner' ? (lang==='zh'?'有人申请请假时，手机会通知你':'Get a phone alert when someone applies for leave')
                                 : (lang==='zh'?'请假批准了，手机会通知你':'Get a phone alert when your leave is approved');
