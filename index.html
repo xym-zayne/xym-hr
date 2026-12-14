@@ -274,7 +274,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v20';
+const APP_VERSION   = 'hr-v21';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -358,7 +358,7 @@ const api = DEMO ? makeDemo() : {
   async docUrl(path){ const {data,error} = await sb.storage.from('mc').createSignedUrl(path, 3600); if(error) throw error; return data.signedUrl; },
   async apply(r){ const {data,error} = await sb.from('leave_requests').insert({...r, staff_id:me.id, days:0}).select('id').single(); if(error) throw error; return data?.id; },
   async notify(kind, id){ try { await sb.functions.invoke('notify', {body:{kind, request_id:id}}); } catch(e){} },
-  async savePush(sub){ const j = sub.toJSON(); const {error} = await sb.from('push_subs').upsert({endpoint:j.endpoint, staff_id:me.id, p256dh:j.keys.p256dh, auth:j.keys.auth},{onConflict:'endpoint'}); if(error) throw error; },
+  async savePush(sub){ const j = sub.toJSON(); const {error} = await sb.rpc('save_push',{p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth}); if(error) throw error; },
   async dropPush(endpoint){ await sb.from('push_subs').delete().eq('endpoint', endpoint); },
   async exportAll(){
     const q = async (pr) => { const {data,error} = await pr; if(error) throw error; return data||[]; };
