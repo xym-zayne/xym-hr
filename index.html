@@ -274,7 +274,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v21';
+const APP_VERSION   = 'hr-v22';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -811,6 +811,7 @@ async function loadGrow(){
         mods: await q(sb.from('training_modules').select('*').order('sort')),
         team: await q(sb.from('staff').select('id,code,nickname,name,role,position_code,grade,position_since,join_date,active').eq('active',true).not('role','in','(owner,viewer)').order('code')),
         tr:   await q(sb.from('staff_training').select('*')) };
+  await loadReviews();
   return G;
 }
 function modsFor(pc){ return G.mods.filter(m=>m.position_code===pc).sort((a,b)=>a.sort-b.sort); }
@@ -841,6 +842,8 @@ async function renderGrow(){
       <div style="margin:4px 0 2px">${gradeDots(mine.grade)} <span class="sub">${zh?'级别':'Grade'} ${mine.grade}/5</span></div>
       <div class="tiles">${review?`<div class="tile"><b>${fmtDay(review).split(' ·')[0]}</b><span>${zh?'下次考核':'Next review'}</span></div>`:''}
         <div class="tile"><b>${d}/${t}</b><span>${zh?'这级课程':'This level training'}</span></div></div></div>
+      ${(()=>{ const r = G.revs?.find(x=>x.staff_id===mine.id && x.period===curPeriod());
+        return r ? `<div class="card" style="cursor:pointer" onclick="openReview('${mine.id}')"><div class="split"><b>📝 ${r.period} ${zh?(r.status==='done'?'考核结果':'考核：请自评'):(r.status==='done'?'review result':'review: self-score')}</b><span class="sub">›</span></div>${r.status==='done'?`<div class="sub">${r.total} ${zh?'分':'pts'} · ${zh?'级别':'grade'} ${r.grade_before}→${r.grade_after}</div>`:''}</div>` : ''; })()}
       <div class="sec">📚 ${zh?'这一级要学的':'Training for this level'}</div>${bar(d,t)}${modList(mine.id, mine.position_code, false)}`;
     if (nx) { const [d2,t2] = progress(mine.id, nx.code);
       h += `<div class="sec">⬆️ ${zh?'下一级：':'Next: '}${esc(zh?nx.name_zh:nx.name_en)}</div>
@@ -853,7 +856,8 @@ async function renderGrow(){
       return `<div class="card" style="cursor:pointer" onclick="openGrowStaff('${s.id}')"><div class="split">
         <div><b style="font-size:16px"><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</b>
           <div class="sub">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5${me.role==='owner'&&p?` · RM${(+p.base+(s.grade-1)*p.step).toLocaleString()}`:''}</div></div>
-        <span class="sub">›</span></div>${bar(d,t)}</div>`; }).join('');
+        <span class="sub">›</span></div>${bar(d,t)}${reviewLine(s.id)}
+        <button class="small-btn" style="margin-top:8px" onclick="event.stopPropagation();openReview('${s.id}')">📝 ${zh?'考核':'Review'}</button></div>`; }).join('');
     if (me.role==='owner') h += `<div class="sec">🪜 ${zh?'职级与薪级表':'Ladder & pay bands'}</div><div class="card" style="padding:6px 10px"><table class="bal"><tr><th>${zh?'职位':'Position'}</th><th>${zh?'级别 1 – 5 (RM)':'Grade 1 – 5 (RM)'}</th><th>${zh?'考核':'Review'}</th></tr>` +
       G.pos.map(p=>`<tr><td><b>${esc(zh?p.name_zh:p.name_en)}</b></td><td>${(+p.base).toLocaleString()} – ${(+p.base+4*p.step).toLocaleString()}</td><td>${p.eval_months}${zh?' 个月':' mo'}</td></tr>`).join('') + `</table></div>`;
   }
@@ -895,6 +899,75 @@ function demoGrow(){
     .map(([code,position_code,title_zh],i)=>({code,position_code,title_zh,title_en:title_zh,sort:i,how:'跟资深员工 2 星期',sign_by:'主管'}));
   return {pos:P, mods:M, team:[{id:'b',nickname:'Becky',role:'supervisor',position_code:'SUP',grade:5,position_since:'2026-12-01'},{id:'y',nickname:'Yee Voon',role:'staff',position_code:'CR',grade:2,position_since:'2026-12-01'},{id:'w',nickname:'Wen Xuan',role:'staff',position_code:'JC',grade:4,position_since:'2026-12-01'}],
           tr:[{staff_id:'w',module_code:'T1',passed_on:'2026-12-01'},{staff_id:'w',module_code:'T2',passed_on:'2026-12-01'},{staff_id:'y',module_code:'T1',passed_on:'2026-12-01'},{staff_id:'y',module_code:'T5',passed_on:'2026-12-01'}]};
+}
+
+/* =================== 季度考核 (quarterly review) =================== */
+const curPeriod = () => { const d = parse(todayISO()); return `${d.getFullYear()}-Q${Math.floor(d.getMonth()/3)+1}`; };
+const formOf = s => ['SUP','SSUP','AM','MGR','SM'].includes(s.position_code) ? 'lead' : 'crew';
+async function loadReviews(){
+  if (DEMO) { G.items = []; G.revs = []; G.scores = []; return; }
+  const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
+  G.items  = await q(sb.from('review_items').select('*').order('kind').order('sort'));
+  G.revs   = await q(sb.from('reviews').select('*').order('period',{ascending:false}));
+  const ids = G.revs.map(r=>r.id);
+  G.scores = ids.length ? await q(sb.from('review_scores').select('*').in('review_id', ids)) : [];
+}
+function reviewLine(sid){
+  const zh = lang==='zh', r = G.revs?.find(x=>x.staff_id===sid && x.period===curPeriod()), last = G.revs?.find(x=>x.staff_id===sid && x.status==='done');
+  let t = r ? (r.status==='done' ? `✅ ${r.period} ${zh?'考核':'review'} ${r.total} ${zh?'分':'pts'} · ${zh?'级别':'grade'} ${r.grade_before}→${r.grade_after}` : `📝 ${r.period} ${zh?'考核进行中':'review open'}`)
+            : `📝 ${curPeriod()} ${zh?'还没开始考核':'review not started'}`;
+  if (!r && last) t += ` · ${zh?'上次':'last'} ${last.total}`;
+  return `<div class="sub" style="margin-top:6px">${t}</div>`;
+}
+const RLAB = {self:['自评','Self'], lead:['主管','Lead'], owner:['老板','Owner']};
+function scoreChips(rid, item, mine, others){
+  const zh = lang==='zh';
+  const oth = Object.entries(others).filter(([k,v])=>v).map(([k,v])=>`${RLAB[k][zh?0:1]} ${v}`).join(' · ');
+  return `<div class="card" style="padding:10px 12px">
+    <b>${esc(item.title)}</b> <span class="sub">${Math.round(item.weight*100)}%</span>
+    <div class="k sub" style="margin:2px 0 6px">${esc(item.criteria||'')}</div>
+    <div class="chips">${[1,2,3,4,5].map(n=>`<button class="chip sm ${mine===n?'on':''}" onclick="setScore(${rid},${item.id},${mine===n?'null':n})">${n}</button>`).join('')}</div>
+    ${oth?`<div class="sub">${oth}</div>`:''}</div>`;
+}
+async function openReview(sid){
+  const zh = lang==='zh', s = G.team.find(x=>x.id===sid), owner = me.role==='owner', self = sid===me.id;
+  let r = G.revs.find(x=>x.staff_id===sid && x.period===curPeriod());
+  if (!r) {
+    if (!owner) { toast(zh?'老板还没开始这季的考核':'The owner has not started this quarter\'s review'); return; }
+    if (!confirm(zh?`开始 ${s.nickname} 的 ${curPeriod()} 考核？`:`Start ${curPeriod()} review for ${s.nickname}?`)) return;
+    const {data,error} = await sb.from('reviews').insert({staff_id:sid, period:curPeriod(), form:formOf(s)}).select().single();
+    if (error) { toast(errMsg(error)); return; }
+    G.revs.unshift(data); r = data;
+  }
+  const myRole = self ? 'self' : owner ? 'owner' : 'lead';
+  const items = G.items.filter(i=>i.form===r.form && (self ? i.kind!=='company' : (myRole==='lead' ? i.kind!=='company' : true)));
+  const sc = (item, rater) => G.scores.find(x=>x.review_id===r.id && x.item_id===item.id && x.rater===rater)?.score;
+  const block = (kind, title) => { const its = items.filter(i=>i.kind===kind); if (!its.length) return '';
+    return `<div class="sec">${title}</div>` + its.map(i=>{ const o = {}; for (const k of ['self','lead','owner']) if (k!==myRole) o[k]=sc(i,k); return scoreChips(r.id, i, sc(i,myRole), self?{}:o); }).join(''); };
+  let total = ''; try { const {data} = await sb.rpc('review_total',{p_review:r.id}); total = data; } catch(e){}
+  const done = r.status==='done';
+  sheet(`<h3>📝 ${esc(s.nickname||s.name)} · ${r.period}</h3>
+    <div class="note">${zh?'1 不合格 · 2 差一点 · 3 标准 · 4 好 · 5 模范':'1 below · 2 nearly · 3 standard · 4 good · 5 role model'}${self?(zh?'（自评只作讨论，表现部分看数据）':' (self-scores are for discussion)'):''}</div>
+    ${done?`<div class="card hero"><div class="sub">${zh?'总分':'Total'}</div><div class="big">${r.total}</div><div class="sub">${zh?'级别':'Grade'} ${r.grade_before} → ${r.grade_after}${r.comment?' · '+esc(r.comment):''}</div></div>`:
+      `${block('perf', zh?'📊 表现（看数据）':'📊 Performance')}${block('company', zh?'🏪 公司整体':'🏪 Company')}${block('culture', zh?'❤️ 文化 / 价值观':'❤️ Culture')}
+       ${!self?`<div class="count">${zh?'目前总分':'Current total'}：<b id="rvTot">${total??'–'}</b> / 100</div>`:''}
+       ${owner&&!self?`<label class="field"><span>${zh?'评语':'Comment'}</span><textarea id="rvCm" rows="2"></textarea></label>
+         <button class="btn green" onclick="finishRev(${r.id},'${sid}')">✅ ${zh?'完成考核（自动调整级别）':'Finish (grade changes automatically)'}</button>`:''}`}
+    <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
+async function setScore(rid, item, n){
+  try { const {data:who, error} = await sb.rpc('review_score',{p_review:rid, p_item:item, p_score:n}); if (error) throw error;
+    G.scores = G.scores.filter(x=>!(x.review_id===rid && x.item_id===item && x.rater===who));
+    if (n) G.scores.push({review_id:rid, item_id:item, rater:who, score:n});
+    const r = G.revs.find(x=>x.id===rid); openReview(r.staff_id);
+  } catch(e){ toast(errMsg(e), 4000); }
+}
+async function finishRev(rid, sid){
+  const zh = lang==='zh';
+  if (!confirm(zh?'完成后分数不能再改，级别会自动调整。确定？':'Scores lock and the grade changes. Continue?')) return;
+  try { const {data,error} = await sb.rpc('finish_review',{p_review:rid, p_comment:$('rvCm').value.trim()||null}); if (error) throw error;
+    const x = data[0]; closeSheet(); toast(zh?`✓ ${x.total} 分 · 级别 ${x.grade_before} → ${x.grade_after}`:`✓ ${x.total} pts · grade ${x.grade_before} → ${x.grade_after}`, 6000); renderGrow();
+  } catch(e){ toast(errMsg(e), 5000); }
 }
 
 /* =================== SETTINGS: closing days + holidays (owner) =================== */
