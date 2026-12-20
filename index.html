@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v24';
+const APP_VERSION   = 'hr-v25';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1212,7 +1212,13 @@ function cardHtml(code){
     ${H('bad')}<div style="border-left:4px solid #c0392b;padding-left:10px">${B(k.bad)}</div>
     <button class="btn" style="width:100%;margin-top:16px;${done?'opacity:.6':''}" onclick="markRead('${code}')">${done ? CARD_LBL.en.done + (cl!=='en' ? ' · '+CARD_LBL[cl].done : '') : CARD_LBL.en.read + (cl!=='en' ? ' · '+CARD_LBL[cl].read : '')}</button>`;
 }
-function openCard(code){ sheet(`<div id="cardBody" style="max-height:78vh;overflow:auto;padding-bottom:8px">${cardHtml(code)}</div>`); }
+function openCard(code){
+  let p = $('cardPage'); if (!p) { p = document.createElement('div'); p.id = 'cardPage'; p.style.cssText = 'position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch'; document.body.appendChild(p); history.pushState({card:1}, ''); }
+  p.innerHTML = `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px"><button onclick="closeCard()" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0">‹ ${lang==='zh'?'返回':'Back'}</button></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto">${cardHtml(code)}</div>`;
+  p.scrollTop = 0;
+}
+function closeCard(){ const p = $('cardPage'); if (p) { p.remove(); if (history.state?.card) history.back(); } }
+window.addEventListener('popstate', () => { const p = $('cardPage'); if (p) p.remove(); });
 function setCardLang(code, l){ localStorage.setItem('xymhr_cardlang', l); const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); }
 async function markRead(code){
   const c = DU.cards.find(x=>x.code===code); if (!c) return;
