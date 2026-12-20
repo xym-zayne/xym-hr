@@ -242,6 +242,7 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 
     <!-- all balances (managers) -->
     <section id="pGrow" class="hide"><div id="growBody"></div></section>
+    <section id="pDuty" class="hide"><div id="dutyBody"></div></section>
     <section id="pSet" class="hide">
       <div class="sec" style="margin-top:4px">🔒 <span data-t="setCl"></span></div>
       <div class="note" data-t="setClNote"></div>
@@ -274,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v22';
+const APP_VERSION   = 'hr-v23';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -479,7 +480,7 @@ function enterApp(){
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   if (api.settle) api.settle();
-  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set','grow'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
+  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
 }
 
 /* =================== LANGUAGE =================== */
@@ -495,11 +496,11 @@ function toggleLang(){ lang = lang==='zh' ? 'en' : 'zh'; localStorage.setItem('x
 /* =================== PAGES & MENU =================== */
 function setPage(p){
   page = p;
-  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow']]) $(id).classList.toggle('hide', k!==p);
-  $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam'), set:t('tSet'), grow:t('tGrow')}[p] || 'BSD';
+  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow'],['pDuty','duty']]) $(id).classList.toggle('hide', k!==p);
+  $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam'), set:t('tSet'), grow:t('tGrow'), duty:(lang==='zh'?'岗位':'My duty')}[p] || 'BSD';
   $('bApply').classList.toggle('hide', ['owner','viewer'].includes(me.role) || !['cal','mine'].includes(p));
   drawTabs();
-  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow();
+  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow(); if (p==='duty') renderDuty();
   window.scrollTo(0,0);
 }
 function drawTabs(){
@@ -509,6 +510,7 @@ function drawTabs(){
   if (owner) tabs.push(['approve','✅',t('tAp'),pendingCount]);
   if (mgr) tabs.push(['team','👥',t('tTeam')]);
   if (me.role!=='viewer') tabs.push(['grow','🌱',t('tGrow')]);
+  tabs.push(['duty','📋',lang==='zh'?'岗位':'Duty']);
   if (owner) tabs.push(['set','⚙️',t('tSet')]);
   $('tabs').innerHTML = tabs.map(([k,ic,l,n])=>`<button class="${page===k?'on':''}" onclick="setPage('${k}')"><span class="ic">${ic}</span>${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('');
 }
@@ -1137,6 +1139,83 @@ function sheet(html){ $('sheetHost').innerHTML = `<div class="veil" onclick="if(
   history.pushState({sheet:1}, ''); }
 function closeSheet(){ if ($('sheetHost').innerHTML) { $('sheetHost').innerHTML=''; if (history.state?.sheet) history.back(); } }
 window.addEventListener('popstate', ()=>{ $('sheetHost').innerHTML=''; });
+
+/* =================== 岗位: SOP module part 1 – daily duty flow per duty role (28 SOP duty flow.sql) =================== */
+let DU = null, dutyView = null;
+const DEMO_ROLES = [{code:'FOH-Crew',area:'Front of house',sort:2,name_zh:'前厅 员工',name_en:'FOH Crew'},{code:'BOH-Cook',area:'Kitchen',sort:5,name_zh:'厨师',name_en:'Cook'}];
+const DEMO_DROWS = [
+  {role_code:'FOH-Crew',seq:1,time_range:'09:30',task_zh:'打卡',task_en:'Clock in',minutes:2,target:'准时'},
+  {role_code:'FOH-Crew',seq:2,time_range:'09:50–10:00',task_zh:'参加 9:50am 全员简报',task_en:'All-hands briefing 9:50am',minutes:10,target:'全员到齐'},
+  {role_code:'FOH-Crew',seq:3,time_range:'10:00–12:00',task_zh:'招呼带位、POS 下单',task_en:'Greet, seat, take orders on POS',minutes:null,target:''},
+  {role_code:'BOH-Cook',seq:1,time_range:'09:15–09:30',task_zh:'自己站位准备',task_en:'Set up own station',minutes:15,target:'10:00 前备好'}];
+async function loadDuty(){
+  const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
+  if (DEMO) return DU = {roles:DEMO_ROLES, rows:DEMO_DROWS, staff:[{id:'b',nickname:'Becky',duty_role:'FOH-Crew'},{id:'y',nickname:'Yee Voon',duty_role:null}], users:[{id:1,name:'厨师 (name TBC)',duty_role:'BOH-Cook',active:true}]};
+  DU = { roles: await q(sb.from('sop_roles').select('*').order('sort')), rows: await q(sb.from('sop_duty_rows').select('*').order('seq')), staff:[], users:[] };
+  if (me.role==='owner') {
+    DU.staff = await q(sb.from('staff').select('id,code,nickname,name,duty_role,role,active').eq('active',true).not('role','in','(owner,viewer)').order('code'));
+    DU.users = await q(sb.from('sop_users').select('*').order('id'));
+  }
+  return DU;
+}
+const roleName = c => { const r = DU?.roles.find(x=>x.code===c); return r ? (lang==='zh' ? r.name_zh : r.name_en) : '–'; };
+function dutyRowsHtml(code){
+  const zh = lang==='zh';
+  const rows = DU.rows.filter(r=>r.role_code===code).sort((a,b)=>a.seq-b.seq);
+  if (!rows.length) return `<div class="note">${zh?'这个岗位还没有工作流程':'No duty flow for this role yet'}</div>`;
+  return rows.map(r=>`<div class="card" style="padding:10px 12px;margin:6px 0"><div class="split"><b style="font-size:13px;color:var(--ink2,#6B6355)">${esc(r.time_range||'')}</b><span class="sub">${r.minutes?`⏱ ${r.minutes} ${zh?'分钟':'min'}`:''}</span></div>
+    <div style="font-size:15px;font-weight:700;margin-top:2px">${esc(zh?r.task_zh:(r.task_en||r.task_zh))}</div>
+    ${zh && r.task_en ? `<div class="sub">${esc(r.task_en)}</div>` : (!zh ? `<div class="sub">${esc(r.task_zh)}</div>` : '')}
+    ${r.target?`<div class="k" style="margin-top:2px">🎯 ${esc(r.target)}</div>`:''}</div>`).join('');
+}
+async function renderDuty(){
+  const zh = lang==='zh', el = $('dutyBody'); el.innerHTML = `<div class="note">…</div>`;
+  try { await loadDuty(); } catch(e){ el.textContent = errMsg(e); return; }
+  const owner = me.role==='owner';
+  let code = dutyView || me.duty_role || (DEMO && !owner ? 'FOH-Crew' : null);
+  if (owner && !code) code = DU.roles[0]?.code;
+  let h = '';
+  if (owner) {
+    h += `<div class="sec">📋 ${zh?'看哪个岗位':'View a duty role'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">`
+      + DU.roles.map(r=>`<button class="small-btn" style="${r.code===code?'background:#2B2320;color:#fff':''}" onclick="dutyView='${r.code}';renderDuty()">${esc(zh?r.name_zh:r.name_en)}</button>`).join('') + `</div>`;
+  }
+  if (!code) { h += `<div class="card"><div class="note">${zh?'老板还没有给你分配岗位。':'Your duty role has not been assigned yet.'}</div></div>`; }
+  else {
+    h += `<div class="card hero"><div class="sub">${zh?'今天的岗位':'Duty role'}</div><div style="font-size:24px;font-weight:800">${esc(roleName(code))}</div><div class="sub">BSD · 10:00–21:30</div></div>`
+       + `<div class="sec">🕘 ${zh?'每日流程':'Daily flow'}</div>` + dutyRowsHtml(code);
+  }
+  if (owner) {
+    const opts = sel => `<option value="">–</option>` + DU.roles.map(r=>`<option value="${r.code}" ${r.code===sel?'selected':''}>${esc(zh?r.name_zh:r.name_en)}</option>`).join('');
+    h += `<div class="sec">👥 ${zh?'分配岗位 – 系统里的员工':'Assign duty roles – staff in the app'}</div>`
+      + DU.staff.map(s=>`<div class="card" style="padding:8px 12px"><div class="split"><b>${esc(s.nickname||s.name)}</b><select onchange="setDutyRole('staff','${s.id}',this.value)">${opts(s.duty_role)}</select></div></div>`).join('')
+      + `<div class="sec">👨‍🍳 ${zh?'后场名单（不在系统里的员工，只记名字和岗位）':'Back-of-house list (not in the app: name + role only)'}</div>`
+      + DU.users.map(u=>`<div class="card" style="padding:8px 12px"><div class="split" style="gap:6px"><input style="flex:1;min-width:0" value="${esc(u.name)}" onchange="renameDutyUser(${u.id},this.value)"><select onchange="setDutyRole('user',${u.id},this.value)">${opts(u.duty_role)}</select><button class="small-btn" onclick="delDutyUser(${u.id})">✕</button></div></div>`).join('')
+      + `<button class="small-btn" style="margin-top:6px" onclick="addDutyUser()">＋ ${zh?'加一个人':'Add a person'}</button>`;
+  }
+  el.innerHTML = h;
+}
+async function setDutyRole(kind, id, role){
+  try {
+    if (!DEMO) { const {error} = await sb.from(kind==='staff'?'staff':'sop_users').update({duty_role: role||null}).eq('id', id); if (error) throw error; }
+    else { const x = (kind==='staff'?DU.staff:DU.users).find(z=>z.id==id); if (x) x.duty_role = role||null; }
+    toast(lang==='zh'?'已保存 ✓':'Saved ✓',1200);
+  } catch(e){ toast(errMsg(e)); }
+}
+async function renameDutyUser(id, name){
+  name = (name||'').trim(); if (!name) return;
+  try { if (!DEMO) { const {error} = await sb.from('sop_users').update({name}).eq('id', id); if (error) throw error; } toast(lang==='zh'?'已保存 ✓':'Saved ✓',1200); } catch(e){ toast(errMsg(e)); }
+}
+async function addDutyUser(){
+  try { if (!DEMO) { const {error} = await sb.from('sop_users').insert({name:'(name TBC)', duty_role: DU.roles[0].code}); if (error) throw error; }
+        else DU.users.push({id:Date.now(), name:'(name TBC)', duty_role:DU.roles[0].code, active:true});
+        renderDuty(); } catch(e){ toast(errMsg(e)); }
+}
+async function delDutyUser(id){
+  if (!confirm(lang==='zh'?'删除这个人？':'Remove this person?')) return;
+  try { if (!DEMO) { const {error} = await sb.from('sop_users').delete().eq('id', id); if (error) throw error; }
+        else DU.users = DU.users.filter(u=>u.id!==id);
+        renderDuty(); } catch(e){ toast(errMsg(e)); }
+}
 
 /* =================== DEMO DATA (only when no Supabase settings) =================== */
 function makeDemo(){
