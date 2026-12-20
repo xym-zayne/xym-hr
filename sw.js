@@ -1,13 +1,22 @@
-// XYM HR – keeps the app shell for offline start; data always comes from the network.
-const CACHE = 'xym-hr-v26';
+// XYM HR – fast start: the app shell opens straight from the phone (cache first) and refreshes quietly in the background.
+// Data (Supabase) always goes to the network. Each release bumps CACHE so the new shell is downloaded fresh.
+const CACHE = 'xym-hr-v27';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(()=>{})); self.skipWaiting(); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, {cache:'reload'})).then(r => r.ok && c.put(u, r)).catch(()=>{})))).catch(()=>{})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // Supabase calls go straight to the network
-  e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
-    .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
+  const req = e.request, u = new URL(req.url);
+  if (req.method !== 'GET') return;
+  if (u.hostname === 'cdn.jsdelivr.net') {      // supabase library: keep a copy on the phone, never wait for the network
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); return r; })));
+    return;
+  }
+  if (u.origin !== location.origin) return;      // Supabase calls go straight to the network
+  if (u.search) return;                          // update check (index.html?u=...) always hits the network
+  e.respondWith(caches.match(req).then(hit => {
+    const net = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; }).catch(() => hit || caches.match('./index.html'));
+    return hit || net;
+  }));
 });
 
 // Phone notifications (leave applied / approved / rejected)
