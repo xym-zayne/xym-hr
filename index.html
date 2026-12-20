@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v26';
+const APP_VERSION   = 'hr-v27';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -480,7 +480,9 @@ function enterApp(){
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   if (api.settle) api.settle();
-  loadStaff().then(()=>{ const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt(); });
+  try { const sc = JSON.parse(localStorage.getItem('xymhr_staffcol')||'null'); if (sc) { Object.assign(staffColor, sc.c); Object.assign(staffShort, sc.s); } } catch(e){}
+  const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt();
+  loadStaff().then(()=>{ try { localStorage.setItem('xymhr_staffcol', JSON.stringify({c:staffColor, s:staffShort})); } catch(e){} if (page==='cal') renderMonth(); });
 }
 
 /* =================== LANGUAGE =================== */
@@ -1151,11 +1153,13 @@ const DEMO_DROWS = [
 async function loadDuty(){
   const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
   if (DEMO) return DU = {roles:DEMO_ROLES, rows:DEMO_DROWS, staff:[{id:'b',nickname:'Becky',duty_role:'FOH-Crew'},{id:'y',nickname:'Yee Voon',duty_role:null}], users:[{id:1,name:'厨师 (name TBC)',duty_role:'BOH-Cook',active:true}], cards:[], reads:[]};
-  DU = { roles: await q(sb.from('sop_roles').select('*').order('sort')), rows: await q(sb.from('sop_duty_rows').select('*').order('seq')), staff:[], users:[], cards: await q(sb.from('sop_cards').select('*').eq('active',true)), reads: await q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id))) };
+  const [roles, rows, cards, reads] = await Promise.all([q(sb.from('sop_roles').select('*').order('sort')), q(sb.from('sop_duty_rows').select('*').order('seq')), q(sb.from('sop_cards').select('code,role_code,seq,version').eq('active',true)), q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id)))]);
+  DU = { roles, rows, cards, reads, staff:[], users:[] };
   if (me.role==='owner') {
     DU.staff = await q(sb.from('staff').select('id,code,nickname,name,duty_role,role,active').eq('active',true).not('role','in','(owner,viewer)').order('code'));
     DU.users = await q(sb.from('sop_users').select('*').order('id'));
   }
+  try { localStorage.setItem('xymhr_du', JSON.stringify(Object.assign({u:me.id}, DU))); } catch(e){}
   return DU;
 }
 const roleName = c => { const r = DU?.roles.find(x=>x.code===c); return r ? (lang==='zh' ? r.name_zh : r.name_en) : '–'; };
@@ -1169,8 +1173,14 @@ function dutyRowsHtml(code){
     ${r.target?`<div class="k" style="margin-top:2px">🎯 ${esc(r.target)}</div>`:''}</div></div>`; }).join('');
 }
 async function renderDuty(){
-  const zh = lang==='zh', el = $('dutyBody'); el.innerHTML = `<div class="note">…</div>`;
-  try { await loadDuty(); } catch(e){ el.textContent = errMsg(e); return; }
+  const el = $('dutyBody');
+  if (!DU) { let c = null; try { c = JSON.parse(localStorage.getItem('xymhr_du')||'null'); } catch(e){}
+    if (c && c.u === me.id) { DU = Object.assign({staff:[],users:[],reads:[]}, c); paintDuty(el); } else el.innerHTML = `<div class="note">…</div>`; }
+  try { await loadDuty(); } catch(e){ if (!DU) el.textContent = errMsg(e); return; }
+  paintDuty(el);
+}
+function paintDuty(el){
+  const zh = lang==='zh';
   const owner = me.role==='owner';
   let code = dutyView || me.duty_role || (DEMO && !owner ? 'FOH-Crew' : null);
   if (owner && !code) code = DU.roles[0]?.code;
@@ -1214,8 +1224,17 @@ function cardHtml(code){
 }
 function openCard(code){
   let p = $('cardPage'); if (!p) { p = document.createElement('div'); p.id = 'cardPage'; p.style.cssText = 'position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch'; document.body.appendChild(p); history.pushState({card:1}, ''); }
-  p.innerHTML = `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px"><button onclick="closeCard()" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0">‹ ${lang==='zh'?'返回':'Back'}</button></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto">${cardHtml(code)}</div>`;
+  p.innerHTML = `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px"><button onclick="closeCard()" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0">‹ ${lang==='zh'?'返回':'Back'}</button></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"><div class="note">…</div></div>`;
   p.scrollTop = 0;
+  cardContent(code).then(()=>{ const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); }).catch(e=>{ const b = $('cardBody'); if (b) b.textContent = errMsg(e); });
+}
+async function cardContent(code){
+  const c = DU.cards.find(x=>x.code===code); if (!c) return null; if (c.content) return c.content;
+  const key = 'xymhr_card_'+code+'_v'+c.version;
+  try { const s = localStorage.getItem(key); if (s) { c.content = JSON.parse(s); return c.content; } } catch(e){}
+  const {data, error} = await sb.from('sop_cards').select('content').eq('code', code).single(); if (error) throw error;
+  c.content = data.content; try { localStorage.setItem(key, JSON.stringify(c.content)); } catch(e){}
+  return c.content;
 }
 function closeCard(){ const p = $('cardPage'); if (p) { p.remove(); if (history.state?.card) history.back(); } }
 window.addEventListener('popstate', () => { const p = $('cardPage'); if (p) p.remove(); });
