@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v23';
+const APP_VERSION   = 'hr-v24';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1150,8 +1150,8 @@ const DEMO_DROWS = [
   {role_code:'BOH-Cook',seq:1,time_range:'09:15–09:30',task_zh:'自己站位准备',task_en:'Set up own station',minutes:15,target:'10:00 前备好'}];
 async function loadDuty(){
   const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
-  if (DEMO) return DU = {roles:DEMO_ROLES, rows:DEMO_DROWS, staff:[{id:'b',nickname:'Becky',duty_role:'FOH-Crew'},{id:'y',nickname:'Yee Voon',duty_role:null}], users:[{id:1,name:'厨师 (name TBC)',duty_role:'BOH-Cook',active:true}]};
-  DU = { roles: await q(sb.from('sop_roles').select('*').order('sort')), rows: await q(sb.from('sop_duty_rows').select('*').order('seq')), staff:[], users:[] };
+  if (DEMO) return DU = {roles:DEMO_ROLES, rows:DEMO_DROWS, staff:[{id:'b',nickname:'Becky',duty_role:'FOH-Crew'},{id:'y',nickname:'Yee Voon',duty_role:null}], users:[{id:1,name:'厨师 (name TBC)',duty_role:'BOH-Cook',active:true}], cards:[], reads:[]};
+  DU = { roles: await q(sb.from('sop_roles').select('*').order('sort')), rows: await q(sb.from('sop_duty_rows').select('*').order('seq')), staff:[], users:[], cards: await q(sb.from('sop_cards').select('*').eq('active',true)), reads: await q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id))) };
   if (me.role==='owner') {
     DU.staff = await q(sb.from('staff').select('id,code,nickname,name,duty_role,role,active').eq('active',true).not('role','in','(owner,viewer)').order('code'));
     DU.users = await q(sb.from('sop_users').select('*').order('id'));
@@ -1163,10 +1163,10 @@ function dutyRowsHtml(code){
   const zh = lang==='zh';
   const rows = DU.rows.filter(r=>r.role_code===code).sort((a,b)=>a.seq-b.seq);
   if (!rows.length) return `<div class="note">${zh?'这个岗位还没有工作流程':'No duty flow for this role yet'}</div>`;
-  return rows.map(r=>`<div class="card" style="padding:10px 12px;margin:6px 0"><div class="split"><b style="font-size:13px;color:var(--ink2,#6B6355)">${esc(r.time_range||'')}</b><span class="sub">${r.minutes?`⏱ ${r.minutes} ${zh?'分钟':'min'}`:''}</span></div>
+  return rows.map(r=>{ const c = (DU.cards||[]).find(x=>x.role_code===r.role_code && x.seq===r.seq); return (c?`<div onclick="openCard('${c.code}')" style="cursor:pointer">`:'<div>') + `<div class="card" style="padding:10px 12px;margin:6px 0"><div class="split"><b style="font-size:13px;color:var(--ink2,#6B6355)">${esc(r.time_range||'')}</b><span class="sub">${r.minutes?`⏱ ${r.minutes} ${zh?'分钟':'min'}`:''}</span></div>
     <div style="font-size:15px;font-weight:700;margin-top:2px">${esc(zh?r.task_zh:(r.task_en||r.task_zh))}</div>
     ${zh && r.task_en ? `<div class="sub">${esc(r.task_en)}</div>` : (!zh ? `<div class="sub">${esc(r.task_zh)}</div>` : '')}
-    ${r.target?`<div class="k" style="margin-top:2px">🎯 ${esc(r.target)}</div>`:''}</div>`).join('');
+    ${r.target?`<div class="k" style="margin-top:2px">🎯 ${esc(r.target)}</div>`:''}${c?`<div class="k" style="margin-top:4px;color:#c0392b">📖 ${zh?'点开看做法':'Tap for how-to'} ›</div>`:''}</div></div>`; }).join('');
 }
 async function renderDuty(){
   const zh = lang==='zh', el = $('dutyBody'); el.innerHTML = `<div class="note">…</div>`;
@@ -1193,6 +1193,34 @@ async function renderDuty(){
       + `<button class="small-btn" style="margin-top:6px" onclick="addDutyUser()">＋ ${zh?'加一个人':'Add a person'}</button>`;
   }
   el.innerHTML = h;
+}
+const CARD_LANGS = {en:'English only',zh:'中文',my:'မြန်မာ',bn:'বাংলা',ta:'தமிழ்'};
+const CARD_LBL = {en:{why:'Why',steps:'Steps',std:'Standard',bad:'Common mistakes',read:'I have read this',done:'Read ✓'},zh:{why:'为什么',steps:'步骤',std:'标准',bad:'常见错误',read:'我已阅读',done:'已读 ✓'},my:{why:'ဘာကြောင့်လဲ',steps:'အဆင့်များ',std:'စံနှုန်း',bad:'မကြာခဏ အမှားများ',read:'ဖတ်ပြီးပါပြီ',done:'ဖတ်ပြီး ✓'},bn:{why:'কেন',steps:'ধাপ',std:'মান',bad:'সাধারণ ভুল',read:'আমি পড়েছি',done:'পড়া হয়েছে ✓'},ta:{why:'ஏன்',steps:'படிகள்',std:'தரம்',bad:'பொதுவான தவறுகள்',read:'படித்தேன்',done:'படித்தது ✓'}};
+const cardLangGet = () => localStorage.getItem('xymhr_cardlang') || (lang==='zh' ? 'zh' : 'en');
+function cardHtml(code){
+  const c = DU.cards.find(x=>x.code===code); if (!c) return '';
+  const cl = cardLangGet(), k = c.content, B = (o, sz) => `<div>${esc(o.en)}</div>` + (cl!=='en' && o[cl] ? `<div class="sub" style="font-size:${sz||15}px;color:var(--ink2,#6B6355)">${esc(o[cl])}</div>` : '');
+  const H = key => `<div class="sec" style="margin-top:14px">${CARD_LBL.en[key]}${cl!=='en' ? ' · '+CARD_LBL[cl][key] : ''}</div>`;
+  const done = (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version);
+  const row = DU.rows.find(r=>r.role_code===c.role_code && r.seq===c.seq);
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${Object.keys(CARD_LANGS).map(l=>`<button class="small-btn" style="${l===cl?'background:#2B2320;color:#fff':''}" onclick="setCardLang('${code}','${l}')">${CARD_LANGS[l]}</button>`).join('')}</div>
+    <div style="font-size:19px;font-weight:800">${B(k.title,17)}</div>
+    <div class="sub" style="margin-top:6px">${esc(code)}${row?' · '+esc(row.time_range||''):''}${row&&row.minutes?' · '+row.minutes+' min':''} · v${c.version}</div>
+    ${H('why')}${B(k.why)}
+    ${H('steps')}${k.steps.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1">${B(s)}${s.media?`<img src="${esc(s.media)}" style="width:100%;border-radius:10px;margin-top:6px">`:''}</div></div>`).join('')}
+    ${H('std')}<div style="border-left:4px solid #2e7d32;padding-left:10px">${B(k.std)}</div>
+    ${H('bad')}<div style="border-left:4px solid #c0392b;padding-left:10px">${B(k.bad)}</div>
+    <button class="btn" style="width:100%;margin-top:16px;${done?'opacity:.6':''}" onclick="markRead('${code}')">${done ? CARD_LBL.en.done + (cl!=='en' ? ' · '+CARD_LBL[cl].done : '') : CARD_LBL.en.read + (cl!=='en' ? ' · '+CARD_LBL[cl].read : '')}</button>`;
+}
+function openCard(code){ sheet(`<div id="cardBody" style="max-height:78vh;overflow:auto;padding-bottom:8px">${cardHtml(code)}</div>`); }
+function setCardLang(code, l){ localStorage.setItem('xymhr_cardlang', l); const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); }
+async function markRead(code){
+  const c = DU.cards.find(x=>x.code===code); if (!c) return;
+  if ((DU.reads||[]).some(r=>r.card_code===code && r.version===c.version)) return;
+  try {
+    if (!DEMO) { const {error} = await sb.from('sop_reads').upsert({staff_id:String(me.id), card_code:code, version:c.version}, {onConflict:'staff_id,card_code,version', ignoreDuplicates:true}); if (error) throw error; }
+    (DU.reads ||= []).push({card_code:code, version:c.version}); const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); toast('✓',1000);
+  } catch(e){ toast(errMsg(e)); }
 }
 async function setDutyRole(kind, id, role){
   try {
