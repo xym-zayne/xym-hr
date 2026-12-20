@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v25';
+const APP_VERSION   = 'hr-v26';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1164,9 +1164,9 @@ function dutyRowsHtml(code){
   const rows = DU.rows.filter(r=>r.role_code===code).sort((a,b)=>a.seq-b.seq);
   if (!rows.length) return `<div class="note">${zh?'这个岗位还没有工作流程':'No duty flow for this role yet'}</div>`;
   return rows.map(r=>{ const c = (DU.cards||[]).find(x=>x.role_code===r.role_code && x.seq===r.seq); return (c?`<div onclick="openCard('${c.code}')" style="cursor:pointer">`:'<div>') + `<div class="card" style="padding:10px 12px;margin:6px 0"><div class="split"><b style="font-size:13px;color:var(--ink2,#6B6355)">${esc(r.time_range||'')}</b><span class="sub">${r.minutes?`⏱ ${r.minutes} ${zh?'分钟':'min'}`:''}</span></div>
-    <div style="font-size:15px;font-weight:700;margin-top:2px">${esc(zh?r.task_zh:(r.task_en||r.task_zh))}</div>
+    <div style="font-size:15px;font-weight:700;margin-top:2px;display:flex;justify-content:space-between;gap:8px"><span>${esc(zh?r.task_zh:(r.task_en||r.task_zh))}</span>${c?'<span style="color:#8E2424;font-size:18px;line-height:1">📖</span>':''}</div>
     ${zh && r.task_en ? `<div class="sub">${esc(r.task_en)}</div>` : (!zh ? `<div class="sub">${esc(r.task_zh)}</div>` : '')}
-    ${r.target?`<div class="k" style="margin-top:2px">🎯 ${esc(r.target)}</div>`:''}${c?`<div class="k" style="margin-top:4px;color:#c0392b">📖 ${zh?'点开看做法':'Tap for how-to'} ›</div>`:''}</div></div>`; }).join('');
+    ${r.target?`<div class="k" style="margin-top:2px">🎯 ${esc(r.target)}</div>`:''}</div></div>`; }).join('');
 }
 async function renderDuty(){
   const zh = lang==='zh', el = $('dutyBody'); el.innerHTML = `<div class="note">…</div>`;
