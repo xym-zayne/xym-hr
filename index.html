@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v33';
+const APP_VERSION   = 'hr-v34';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1246,7 +1246,12 @@ function handbookHtml(){
   if (!hb.length) return '';
   const parts = {HB1:['第一部分 公司与规定','Part 1 · Company & rules'], HB2:['第二部分 你的工作与假期','Part 2 · Your job, leave & pay'], HB3:['第三部分 怎么做事（SOP）','Part 3 · How things are done (SOPs)'], HB4:['第四部分 食谱','Part 4 · Recipe book'], HB5:['第五部分 清单','Part 5 · Checklists']};
   let h = `<div class="sec">📘 ${zh?'员工手册':'Employee handbook'}</div>`, cur = '';
-  for (const c of hb) { const p = c.code.slice(0,3); if (p!==cur) { cur = p; h += `<div class="note" style="margin:8px 0 2px;font-weight:700">${parts[p] ? parts[p][zh?0:1] : p}</div>`; }
+  const RG = {N:['面条分量','Noodle portions'],S:['招牌清汤','Classic clear soup'],L:['罗','Loh'],M:['特色汤 / 干拌','Special soups & dry mixes'],D:['干捞','Dry noodles'],F:['炒','Fried noodles'],C:['小吃','Sides'],BB:['饮料底','Drink bases'],B:['饮料','Drinks']}, RO = ['N','S','L','M','D','F','C','BB','B'];
+  const rg = c => { const m = /^HB4-([A-Z]+)/.exec(c.code); return m ? m[1] : ''; };
+  hb.sort((a,b) => { const pa = a.code.slice(0,3), pb = b.code.slice(0,3); if (pa!==pb || pa!=='HB4') return a.code.localeCompare(b.code); return (RO.indexOf(rg(a)) - RO.indexOf(rg(b))) || a.code.localeCompare(b.code); });
+  let curG = '';
+  for (const c of hb) { const p = c.code.slice(0,3); if (p!==cur) { cur = p; curG = ''; h += `<div class="note" style="margin:8px 0 2px;font-weight:700">${parts[p] ? parts[p][zh?0:1] : p}</div>`; }
+    if (p==='HB4' && RG[rg(c)] && rg(c)!==curG) { curG = rg(c); h += `<div class="sub" style="margin:8px 0 0 4px;font-weight:700;color:#8E2424">${RG[curG][zh?0:1]}</div>`; }
     const t = c.title || {}, done = (DU.reads||[]).some(r=>r.card_code===c.code && r.version===c.version);
     h += `<div onclick="openCard('${c.code}')" style="cursor:pointer"><div class="card" style="padding:10px 12px;margin:6px 0"><div style="font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px"><span>${esc(zh ? (t.zh||t.en||c.code) : (t.en||c.code))}</span><span style="font-size:13px;color:${done?'#2e7d32':'#8E2424'}">${done?'✓':'📖'}</span></div></div></div>`; }
   return h;
@@ -1355,9 +1360,11 @@ function cardHtml(code){
   const H = key0 => { const key = k.kind==='rule' ? ({steps:'rules',std:'exp',bad:'brk'}[key0]||key0) : k.kind==='recipe' ? ({steps:'ing',std:'exp',bad:'brk'}[key0]||key0) : key0; return `<div class="sec" style="margin-top:14px">${CARD_LBL.en[key]}${cl!=='en' ? ' · '+CARD_LBL[cl][key] : ''}</div>`; };
   const done = (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version);
   const row = DU.rows.find(r=>r.role_code===c.role_code && r.seq===c.seq);
+  const clc = {'FOH-Supervisor:2':'CL-OPEN','FOH-Supervisor:3':'CL-WALK','FOH-Supervisor:12':'CL-WALK','FOH-Supervisor:17':'CL-CLOSE','BOH-HeadCook:4':'CL-WALK','FOH-Crew:14':'CL-CLOSE'}[c.role_code+':'+c.seq];
+  const clBtn = clc && (DU.checklists||[]).some(x=>x.code===clc) ? `<button class="btn" style="width:100%;margin:4px 0 12px;background:#2e7d32" onclick="openChecklist('${clc}')">☑️ ${lang==='zh'?'打开检查表':'Open the checklist'}</button>` : '';
   return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${Object.keys(CARD_LANGS).map(l=>`<button class="small-btn" style="${l===cl?'background:#2B2320;color:#fff':''}" onclick="setCardLang('${code}','${l}')">${CARD_LANGS[l]}</button>`).join('')}</div>
     <div style="font-size:19px;font-weight:800">${B(k.title,17)}</div>
-    <div class="sub" style="margin-top:6px">${esc(code)}${row?' · '+esc(row.time_range||''):''}${row&&row.minutes?' · '+row.minutes+' min':''} · v${c.version}</div>
+    ${clBtn}<div class="sub" style="margin-top:6px">${esc(code)}${row?' · '+esc(row.time_range||''):''}${row&&row.minutes?' · '+row.minutes+' min':''} · v${c.version}</div>
     ${H('why')}${B(k.why)}
     ${H('steps')}${k.steps.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1">${B(s)}${s.media?`<img src="${esc(s.media)}" style="width:100%;border-radius:10px;margin-top:6px">`:''}</div></div>`).join('')}
     ${H('std')}<div style="border-left:4px solid #2e7d32;padding-left:10px">${B(k.std)}</div>
