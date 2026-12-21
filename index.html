@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v35';
+const APP_VERSION   = 'hr-v36';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1195,8 +1195,7 @@ function paintDuty(el){
     h += `<div class="card hero"><div class="sub">${zh?'今天的岗位':'Duty role'}</div><div style="font-size:24px;font-weight:800">${esc(roleName(code))}</div><div class="sub">BSD · 10:00–21:30</div></div>`
        + `<div class="sec">🕘 ${zh?'每日流程':'Daily flow'}</div>` + todayDutyHtml(code);
   }
-  h += checklistsHtml();
-  h += handbookHtml();
+  if (owner) { h += checklistsHtml(); h += handbookHtml(); }   // staff: hidden until the booklet + step-by-step unlock is ready (Zayne 21 Dec)
   if (owner) {
     const opts = sel => `<option value="">–</option>` + DU.roles.map(r=>`<option value="${r.code}" ${r.code===sel?'selected':''}>${esc(zh?r.name_zh:r.name_en)}</option>`).join('');
     h += `<div class="sec">👥 ${zh?'分配岗位 – 系统里的员工':'Assign duty roles – staff in the app'}</div>`
@@ -1363,7 +1362,7 @@ function cardHtml(code){
   const done = (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version);
   const row = DU.rows.find(r=>r.role_code===c.role_code && r.seq===c.seq);
   const clc = {'FOH-Supervisor:2':'CL-OPEN','FOH-Supervisor:3':'CL-WALK','FOH-Supervisor:12':'CL-WALK','FOH-Supervisor:17':'CL-CLOSE','BOH-HeadCook:4':'CL-WALK','FOH-Crew:14':'CL-CLOSE'}[c.role_code+':'+c.seq];
-  const clBtn = clc && (DU.checklists||[]).some(x=>x.code===clc) ? `<button class="btn" style="width:100%;margin:4px 0 12px;background:#2e7d32" onclick="openChecklist('${clc}')">☑️ ${lang==='zh'?'打开检查表':'Open the checklist'}</button>` : '';
+  const clBtn = clc && me.role==='owner' && (DU.checklists||[]).some(x=>x.code===clc) ? `<button class="btn" style="width:100%;margin:4px 0 12px;background:#2e7d32" onclick="openChecklist('${clc}')">☑️ ${lang==='zh'?'打开检查表':'Open the checklist'}</button>` : '';
   return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${Object.keys(CARD_LANGS).map(l=>`<button class="small-btn" style="${l===cl?'background:#2B2320;color:#fff':''}" onclick="setCardLang('${code}','${l}')">${CARD_LANGS[l]}</button>`).join('')}</div>
     <div style="font-size:19px;font-weight:800">${B(k.title,17)}</div>
     ${clBtn}<div class="sub" style="margin-top:6px">${esc(code)}${row?' · '+esc(row.time_range||''):''}${row&&row.minutes?' · '+row.minutes+' min':''} · v${c.version}</div>
