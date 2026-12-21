@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v28';
+const APP_VERSION   = 'hr-v29';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1153,7 +1153,7 @@ const DEMO_DROWS = [
 async function loadDuty(){
   const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
   if (DEMO) return DU = {roles:DEMO_ROLES, rows:DEMO_DROWS, staff:[{id:'b',nickname:'Becky',duty_role:'FOH-Crew'},{id:'y',nickname:'Yee Voon',duty_role:null}], users:[{id:1,name:'厨师 (name TBC)',duty_role:'BOH-Cook',active:true}], cards:[], reads:[]};
-  const [roles, rows, cards, reads] = await Promise.all([q(sb.from('sop_roles').select('*').order('sort')), q(sb.from('sop_duty_rows').select('*').order('seq')), q(sb.from('sop_cards').select('code,role_code,seq,version').eq('active',true)), q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id)))]);
+  const [roles, rows, cards, reads] = await Promise.all([q(sb.from('sop_roles').select('*').order('sort')), q(sb.from('sop_duty_rows').select('*').order('seq')), q(sb.from('sop_cards').select('code,role_code,seq,version,title:content->title').eq('active',true)), q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id)))]);
   DU = { roles, rows, cards, reads, staff:[], users:[] };
   try { const td = todayISO(); DU.today = (await api.roster(td, td)).find(x=>String(x.staff_id)===String(me.id)) || null; } catch(e){ DU.today = null; }
   if (me.role==='owner') {
@@ -1195,6 +1195,7 @@ function paintDuty(el){
     h += `<div class="card hero"><div class="sub">${zh?'今天的岗位':'Duty role'}</div><div style="font-size:24px;font-weight:800">${esc(roleName(code))}</div><div class="sub">BSD · 10:00–21:30</div></div>`
        + `<div class="sec">🕘 ${zh?'每日流程':'Daily flow'}</div>` + todayDutyHtml(code);
   }
+  h += handbookHtml();
   if (owner) {
     const opts = sel => `<option value="">–</option>` + DU.roles.map(r=>`<option value="${r.code}" ${r.code===sel?'selected':''}>${esc(zh?r.name_zh:r.name_en)}</option>`).join('');
     h += `<div class="sec">👥 ${zh?'分配岗位 – 系统里的员工':'Assign duty roles – staff in the app'}</div>`
@@ -1233,11 +1234,26 @@ function todayDutyHtml(code){
 }
 const CARD_LANGS = {en:'English only',zh:'中文',my:'မြန်မာ',bn:'বাংলা',ta:'தமிழ்'};
 const CARD_LBL = {en:{why:'Why',steps:'Steps',std:'Standard',bad:'Common mistakes',read:'I have read this',done:'Read ✓'},zh:{why:'为什么',steps:'步骤',std:'标准',bad:'常见错误',read:'我已阅读',done:'已读 ✓'},my:{why:'ဘာကြောင့်လဲ',steps:'အဆင့်များ',std:'စံနှုန်း',bad:'မကြာခဏ အမှားများ',read:'ဖတ်ပြီးပါပြီ',done:'ဖတ်ပြီး ✓'},bn:{why:'কেন',steps:'ধাপ',std:'মান',bad:'সাধারণ ভুল',read:'আমি পড়েছি',done:'পড়া হয়েছে ✓'},ta:{why:'ஏன்',steps:'படிகள்',std:'தரம்',bad:'பொதுவான தவறுகள்',read:'படித்தேன்',done:'படித்தது ✓'}};
+Object.assign(CARD_LBL.en,{rules:'The rules',exp:'What we expect',brk:'What breaks it'});
+Object.assign(CARD_LBL.zh,{rules:'规定',exp:'我们的要求',brk:'违反的例子'});
+Object.assign(CARD_LBL.my,{rules:'စည်းကမ်းများ',exp:'ကျွန်ုပ်တို့ မျှော်လင့်ချက်',brk:'ချိုးဖောက်ပုံ'});
+Object.assign(CARD_LBL.bn,{rules:'নিয়ম',exp:'আমরা যা আশা করি',brk:'যা নিয়ম ভাঙে'});
+Object.assign(CARD_LBL.ta,{rules:'விதிகள்',exp:'நாங்கள் எதிர்பார்ப்பது',brk:'விதியை மீறுவது'});
+function handbookHtml(){
+  const zh = lang==='zh', hb = (DU.cards||[]).filter(c=>/^HB\d/.test(c.code)).sort((a,b)=>a.code.localeCompare(b.code));
+  if (!hb.length) return '';
+  const parts = {HB1:['第一部分 公司与规定','Part 1 · Company & rules'], HB2:['第二部分 你的工作与假期','Part 2 · Your job, leave & pay']};
+  let h = `<div class="sec">📘 ${zh?'员工手册':'Employee handbook'}</div>`, cur = '';
+  for (const c of hb) { const p = c.code.slice(0,3); if (p!==cur) { cur = p; h += `<div class="note" style="margin:8px 0 2px;font-weight:700">${parts[p] ? parts[p][zh?0:1] : p}</div>`; }
+    const t = c.title || {}, done = (DU.reads||[]).some(r=>r.card_code===c.code && r.version===c.version);
+    h += `<div onclick="openCard('${c.code}')" style="cursor:pointer"><div class="card" style="padding:10px 12px;margin:6px 0"><div style="font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px"><span>${esc(zh ? (t.zh||t.en||c.code) : (t.en||c.code))}</span><span style="font-size:13px;color:${done?'#2e7d32':'#8E2424'}">${done?'✓':'📖'}</span></div></div></div>`; }
+  return h;
+}
 const cardLangGet = () => localStorage.getItem('xymhr_cardlang') || (lang==='zh' ? 'zh' : 'en');
 function cardHtml(code){
   const c = DU.cards.find(x=>x.code===code); if (!c) return '';
   const cl = cardLangGet(), k = c.content, B = (o, sz) => `<div>${esc(o.en)}</div>` + (cl!=='en' && o[cl] ? `<div class="sub" style="font-size:${sz||15}px;color:var(--ink2,#6B6355)">${esc(o[cl])}</div>` : '');
-  const H = key => `<div class="sec" style="margin-top:14px">${CARD_LBL.en[key]}${cl!=='en' ? ' · '+CARD_LBL[cl][key] : ''}</div>`;
+  const H = key0 => { const key = k.kind==='rule' ? ({steps:'rules',std:'exp',bad:'brk'}[key0]||key0) : key0; return `<div class="sec" style="margin-top:14px">${CARD_LBL.en[key]}${cl!=='en' ? ' · '+CARD_LBL[cl][key] : ''}</div>`; };
   const done = (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version);
   const row = DU.rows.find(r=>r.role_code===c.role_code && r.seq===c.seq);
   return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${Object.keys(CARD_LANGS).map(l=>`<button class="small-btn" style="${l===cl?'background:#2B2320;color:#fff':''}" onclick="setCardLang('${code}','${l}')">${CARD_LANGS[l]}</button>`).join('')}</div>
