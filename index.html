@@ -277,7 +277,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v38';
+const APP_VERSION   = 'hr-v39';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1495,7 +1495,7 @@ function bkText(k){
  return esc(a[l]||a.en)+(a[l]?'<span class="bkEn">'+esc(a.en)+'</span>':'');
 }
 function bkPicker(action){
- return '<select class="bkPick" aria-label="Language + English" onchange="bkPut(\'xymhr_lang_\'+me.id,this.value);refreshShelf();'+action+'">'+Object.entries(CARD_LANGS).filter(([k])=>k!=='en').map(([k,v])=>'<option value="'+k+'" '+(k===cardLangGet()?'selected':'')+'>'+v+' + EN</option>').join('')+'</select>';
+ return '<select class="bkPick" aria-label="Preferred language" onchange="bkPut(\'xymhr_lang_\'+me.id,this.value);refreshShelf();'+action+'">'+Object.entries(CARD_LANGS).filter(([k])=>k!=='en').map(([k,v])=>'<option value="'+k+'" '+(k===cardLangGet()?'selected':'')+'>'+v+'</option>').join('')+'</select>';
 }
 function refreshShelf(){const el=$('bkShelf');if(el&&DU&&me)el.outerHTML=booksHtml()}
 function bkPlace(){
