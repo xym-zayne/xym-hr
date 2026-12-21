@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v29';
+const APP_VERSION   = 'hr-v30';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1242,7 +1242,7 @@ Object.assign(CARD_LBL.ta,{rules:'விதிகள்',exp:'நாங்கள
 function handbookHtml(){
   const zh = lang==='zh', hb = (DU.cards||[]).filter(c=>/^HB\d/.test(c.code)).sort((a,b)=>a.code.localeCompare(b.code));
   if (!hb.length) return '';
-  const parts = {HB1:['第一部分 公司与规定','Part 1 · Company & rules'], HB2:['第二部分 你的工作与假期','Part 2 · Your job, leave & pay']};
+  const parts = {HB1:['第一部分 公司与规定','Part 1 · Company & rules'], HB2:['第二部分 你的工作与假期','Part 2 · Your job, leave & pay'], HB3:['第三部分 怎么做事（SOP）','Part 3 · How things are done (SOPs)'], HB4:['第四部分 食谱','Part 4 · Recipe book'], HB5:['第五部分 清单','Part 5 · Checklists']};
   let h = `<div class="sec">📘 ${zh?'员工手册':'Employee handbook'}</div>`, cur = '';
   for (const c of hb) { const p = c.code.slice(0,3); if (p!==cur) { cur = p; h += `<div class="note" style="margin:8px 0 2px;font-weight:700">${parts[p] ? parts[p][zh?0:1] : p}</div>`; }
     const t = c.title || {}, done = (DU.reads||[]).some(r=>r.card_code===c.code && r.version===c.version);
