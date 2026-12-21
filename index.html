@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v34';
+const APP_VERSION   = 'hr-v35';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1273,14 +1273,16 @@ async function openClHistory(){
   p.innerHTML = `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px"><button onclick="closeCard()" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0">‹ ${zh?'返回':'Back'}</button></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"><div class="note">…</div></div>`;
   p.scrollTop = 0;
   try {
-    const to = todayISO(), d0 = new Date(to+'T00:00:00'); d0.setDate(d0.getDate()-13); const from = iso(d0);
-    let lists, ticks, signs;
+    const to = todayISO(), d0 = new Date(to+'T00:00:00'); d0.setDate(d0.getDate()-13); const from = iso(d0) < '2026-12-21' ? '2026-12-21' : iso(d0);   // checklists started 21 Dec 2026
+    let lists, ticks, signs, shut = [];
     if (DEMO) { lists = (DU.checklists||[]).map(c=>Object.assign({items:[1,2,3]}, c)); ticks = DEMO_CLDB.ticks; signs = DEMO_CLDB.signs; }
     else [lists, ticks, signs] = await Promise.all([qq(sb.from('sop_checklists').select('code,sort,title,items').eq('active',true).order('sort')), qq(sb.from('sop_check_ticks').select('checklist_code,day').gte('day',from).lte('day',to)), qq(sb.from('sop_check_signs').select('checklist_code,day,who,note,at').gte('day',from).lte('day',to))]);
+    if (!DEMO) try { shut = (await qq(sb.from('outlet_closures').select('day,outlet').gte('day',from).lte('day',to))).filter(x=>!x.outlet || /bsd/i.test(x.outlet)).map(x=>x.day); } catch(e){}
     let h = `<div style="font-size:19px;font-weight:800">${zh?'检查表记录':'Checklist history'}</div><div class="sub">${esc(from)} – ${esc(to)} · BSD</div>
       <div class="note" style="margin-top:4px">${zh?'点一行可以看那天打勾的详情。':'Tap a row to see that day in full.'}</div>`;
     for (let d = new Date(to+'T00:00:00'); iso(d) >= from; d.setDate(d.getDate()-1)) {
       const day = iso(d); h += `<div class="sec" style="margin-top:12px">${esc(day)} · ${d.toLocaleDateString(zh?'zh-CN':'en-GB',{weekday:'short'})}</div>`;
+      if (shut.includes(day)) { h += `<div class="note" style="margin:2px 0 6px">${zh?'店休息 – 不用检查':'BSD closed – no checklists'}</div>`; continue; }
       for (const c of lists) {
         const n = (c.items||[]).length, t = ticks.filter(x=>x.checklist_code===c.code && x.day===day).length, s = signs.find(x=>x.checklist_code===c.code && x.day===day);
         const col = s && t===n ? '#2e7d32' : (t ? '#b26a00' : '#c0392b');
