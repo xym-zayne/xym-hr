@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v32';
+const APP_VERSION   = 'hr-v33';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1261,15 +1261,38 @@ const hhmm = t => { try { return new Date(t).toLocaleTimeString('en-GB',{hour:'2
 function checklistsHtml(){
   const zh = lang==='zh', L = (DU.checklists||[]).filter(c=>c.code!=='CL-WALK' || clBoss());
   if (!L.length) return '';
-  return `<div class="sec">✅ ${zh?'今天的检查表':"Today's checklists"}</div>` + L.map(c=>`<div onclick="openChecklist('${c.code}')" style="cursor:pointer"><div class="card" style="padding:10px 12px;margin:6px 0"><div style="font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px"><span>${esc(zh ? (c.title.zh||c.title.en) : c.title.en)}</span><span>☑️</span></div></div></div>`).join('');
+  return `<div class="sec">✅ ${zh?'今天的检查表':"Today's checklists"}</div>` + L.map(c=>`<div onclick="openChecklist('${c.code}')" style="cursor:pointer"><div class="card" style="padding:10px 12px;margin:6px 0"><div style="font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px"><span>${esc(zh ? (c.title.zh||c.title.en) : c.title.en)}</span><span>☑️</span></div></div></div>`).join('') + (clBoss() ? `<button class="small-btn" style="margin:4px 0 6px" onclick="openClHistory()">📅 ${zh?'检查表记录（过去 14 天）':'Checklist history (last 14 days)'}</button>` : '');
 }
-function clPage(){ let p = $('cardPage'); if (!p) { p = document.createElement('div'); p.id = 'cardPage'; p.style.cssText = 'position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch'; document.body.appendChild(p); history.pushState({card:1}, ''); } return p; }
-async function openChecklist(code){
+async function openClHistory(){
   const p = clPage(), zh = lang==='zh';
-  p.innerHTML = `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px;display:flex;justify-content:space-between"><button onclick="closeCard()" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0">‹ ${zh?'返回':'Back'}</button><button onclick="openChecklist('${code}')" style="background:none;border:0;color:#fff;font-size:16px;padding:0">↻</button></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"><div class="note">…</div></div>`;
+  p.innerHTML = `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px"><button onclick="closeCard()" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0">‹ ${zh?'返回':'Back'}</button></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"><div class="note">…</div></div>`;
   p.scrollTop = 0;
   try {
-    const day = todayISO();
+    const to = todayISO(), d0 = new Date(to+'T00:00:00'); d0.setDate(d0.getDate()-13); const from = iso(d0);
+    let lists, ticks, signs;
+    if (DEMO) { lists = (DU.checklists||[]).map(c=>Object.assign({items:[1,2,3]}, c)); ticks = DEMO_CLDB.ticks; signs = DEMO_CLDB.signs; }
+    else [lists, ticks, signs] = await Promise.all([qq(sb.from('sop_checklists').select('code,sort,title,items').eq('active',true).order('sort')), qq(sb.from('sop_check_ticks').select('checklist_code,day').gte('day',from).lte('day',to)), qq(sb.from('sop_check_signs').select('checklist_code,day,who,note,at').gte('day',from).lte('day',to))]);
+    let h = `<div style="font-size:19px;font-weight:800">${zh?'检查表记录':'Checklist history'}</div><div class="sub">${esc(from)} – ${esc(to)} · BSD</div>
+      <div class="note" style="margin-top:4px">${zh?'点一行可以看那天打勾的详情。':'Tap a row to see that day in full.'}</div>`;
+    for (let d = new Date(to+'T00:00:00'); iso(d) >= from; d.setDate(d.getDate()-1)) {
+      const day = iso(d); h += `<div class="sec" style="margin-top:12px">${esc(day)} · ${d.toLocaleDateString(zh?'zh-CN':'en-GB',{weekday:'short'})}</div>`;
+      for (const c of lists) {
+        const n = (c.items||[]).length, t = ticks.filter(x=>x.checklist_code===c.code && x.day===day).length, s = signs.find(x=>x.checklist_code===c.code && x.day===day);
+        const col = s && t===n ? '#2e7d32' : (t ? '#b26a00' : '#c0392b');
+        h += `<div onclick="openChecklist('${c.code}','${day}')" style="cursor:pointer"><div class="card" style="padding:8px 12px;margin:4px 0;border-left:4px solid ${col}"><div class="split"><b>${esc(zh?(c.title.zh||c.title.en):c.title.en)}</b><span style="font-weight:700;color:${col}">${t}/${n}</span></div>
+          <div class="sub">${s ? `✍️ ${esc(s.who||'')} ${hhmm(s.at)}${s.note?' · ⚠ '+esc(s.note):''}` : (zh?'没有签名':'Not signed')}</div></div></div>`;
+      }
+    }
+    const b = $('cardBody'); if (b) b.innerHTML = h;
+  } catch(e){ const b = $('cardBody'); if (b) b.textContent = errMsg(e); }
+}
+function clPage(){ let p = $('cardPage'); if (!p) { p = document.createElement('div'); p.id = 'cardPage'; p.style.cssText = 'position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch'; document.body.appendChild(p); history.pushState({card:1}, ''); } return p; }
+async function openChecklist(code, dayArg){
+  const p = clPage(), zh = lang==='zh';
+  p.innerHTML = `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px;display:flex;justify-content:space-between"><button onclick="closeCard()" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0">‹ ${zh?'返回':'Back'}</button><button onclick="openChecklist('${code}'${dayArg?`,'${dayArg}'`:''})" style="background:none;border:0;color:#fff;font-size:16px;padding:0">↻</button></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"><div class="note">…</div></div>`;
+  p.scrollTop = 0;
+  try {
+    const day = dayArg || todayISO();
     if (DEMO) CL = {code, day, title:(DU.checklists.find(c=>c.code===code)||{}).title, items:[{n:1,sec_en:'Front of house 09:30–10:00',sec_zh:'门外 + 前厅',en:'Clock in, grooming check',zh:'打卡 + 检查仪容',who_en:'Supervisor',who_zh:'主管',by:'09:30'},{n:2,sec_en:'Front of house 09:30–10:00',sec_zh:'门外 + 前厅',en:'Five-foot way swept, clear',zh:'五脚基扫干净',who_en:'Crew',who_zh:'员工',by:'09:35'},{n:3,sec_en:'Kitchen',sec_zh:'厨房',en:'Chiller 0–4 °C · freezer −18 °C',zh:'冷柜 0–4 °C · 冰箱 −18 °C',who_en:'Kitchen lead',who_zh:'厨房主管',by:'09:05',input_en:'Chiller °C / freezer °C',input_zh:'冷柜 °C / 冰箱 °C'}], ticks:DEMO_CLDB.ticks.filter(t=>t.checklist_code===code), sign:DEMO_CLDB.signs.find(s=>s.checklist_code===code)||null};
     else { const [c, ticks, signs] = await Promise.all([qq(sb.from('sop_checklists').select('code,title,items').eq('code',code).single()), qq(sb.from('sop_check_ticks').select('item,value,staff_id,who,at').eq('checklist_code',code).eq('day',day)), qq(sb.from('sop_check_signs').select('staff_id,who,note,at').eq('checklist_code',code).eq('day',day))]);
       CL = {code, day, title:c.title, items:c.items, ticks, sign:signs[0]||null}; }
@@ -1278,9 +1301,9 @@ async function openChecklist(code){
 }
 function paintChecklist(){
   const b = $('cardBody'); if (!b || !CL) return;
-  const zh = clZh(), boss = clBoss(), n = CL.items.length, done = CL.ticks.length;
+  const zh = clZh(), boss = clBoss(), n = CL.items.length, done = CL.ticks.length, past = CL.day !== todayISO(), lock = !!CL.sign || past;
   let h = `<div style="font-size:19px;font-weight:800">${esc(CL.title.en)}</div>${zh?`<div class="sub" style="font-size:17px">${esc(CL.title.zh||'')}</div>`:''}
-    <div class="sub" style="margin-top:4px">${esc(CL.day)} · BSD</div>
+    <div class="sub" style="margin-top:4px">${esc(CL.day)} · BSD${past?(zh?' · 过去的记录（只能看）':' · past day (view only)'):''}</div>
     <div style="margin:10px 0;height:10px;border-radius:6px;background:#e7e1d6;overflow:hidden"><div style="height:100%;width:${n?Math.round(done*100/n):0}%;background:#2e7d32"></div></div>
     <div style="font-weight:700">${done} / ${n} ${zh?'已做好 · done':'done'}</div>
     <div class="note" style="margin-top:4px">${zh?'做好就打勾。红边 = 你的岗位。没打勾 = 没做。':'Tick when done. Red edge = your job. Not ticked = not done.'}</div>`;
@@ -1288,21 +1311,22 @@ function paintChecklist(){
   for (const it of CL.items) {
     if (it.sec_en !== sec) { sec = it.sec_en; h += `<div class="sec" style="margin-top:14px">${esc(it.sec_en)}${zh&&it.sec_zh?' · '+esc(it.sec_zh):''}</div>`; }
     const t = CL.ticks.find(x=>x.item===it.n), r = CL_ROLE[it.who_en], mine = r==='*' || r===me.duty_role || (r==='owner' && me.role==='owner');
-    const canUn = t && (String(t.staff_id)===String(me.id) || boss) && !CL.sign;
+    const canUn = t && (String(t.staff_id)===String(me.id) || boss) && !lock;
     h += `<div class="card" style="padding:10px 12px;margin:6px 0;${mine?'border-left:4px solid #c0392b':''}"><div style="display:flex;gap:10px;align-items:flex-start">
-      <button onclick="clTick(${it.n})" ${(t&&!canUn)||CL.sign?'disabled':''} style="flex:none;width:32px;height:32px;border-radius:8px;border:2px solid ${t?'#2e7d32':'#b9b0a2'};background:${t?'#2e7d32':'#fff'};color:#fff;font-size:18px;font-weight:800;padding:0">${t?'✓':''}</button>
+      <button onclick="clTick(${it.n})" ${(t&&!canUn)||lock?'disabled':''} style="flex:none;width:32px;height:32px;border-radius:8px;border:2px solid ${t?'#2e7d32':'#b9b0a2'};background:${t?'#2e7d32':'#fff'};color:#fff;font-size:18px;font-weight:800;padding:0">${t?'✓':''}</button>
       <div style="flex:1;min-width:0"><div style="font-weight:700">${it.n}. ${esc(it.en)}</div>${zh?`<div class="sub" style="font-size:15px">${esc(it.zh||'')}</div>`:''}
       <div class="sub" style="margin-top:2px">👤 ${esc(zh?it.who_zh+' '+it.who_en:it.who_en)}${it.by?' · ⏰ '+esc(it.by):''}${t?` · <b style="color:#2e7d32">✓ ${esc(t.who||'')} ${hhmm(t.at)}</b>`:''}</div>
-      ${it.input_en?`<input id="clv${it.n}" ${CL.sign?'disabled':''} placeholder="${esc(zh?it.input_zh+' / '+it.input_en:it.input_en)}" value="${esc(t&&t.value||'')}" onchange="clValue(${it.n})" style="margin-top:6px;width:100%;box-sizing:border-box">`:''}
+      ${it.input_en?`<input id="clv${it.n}" ${lock?'disabled':''} placeholder="${esc(zh?it.input_zh+' / '+it.input_en:it.input_en)}" value="${esc(t&&t.value||'')}" onchange="clValue(${it.n})" style="margin-top:6px;width:100%;box-sizing:border-box">`:''}
       </div></div></div>`;
   }
-  if (CL.sign) h += `<div class="card" style="margin-top:14px;border-left:4px solid #2e7d32"><b>✍️ ${zh?'已签名 · Signed off':'Signed off'}: ${esc(CL.sign.who||'')} ${hhmm(CL.sign.at)}</b>${CL.sign.note?`<div class="sub" style="margin-top:4px">${esc(CL.sign.note)}</div>`:''}${boss?`<button class="small-btn" style="margin-top:8px" onclick="clUnsign()">${zh?'取消签名':'Undo sign-off'}</button>`:''}</div>`;
+  if (CL.sign) h += `<div class="card" style="margin-top:14px;border-left:4px solid #2e7d32"><b>✍️ ${zh?'已签名 · Signed off':'Signed off'}: ${esc(CL.sign.who||'')} ${hhmm(CL.sign.at)}</b>${CL.sign.note?`<div class="sub" style="margin-top:4px">${esc(CL.sign.note)}</div>`:''}${boss&&!past?`<button class="small-btn" style="margin-top:8px" onclick="clUnsign()">${zh?'取消签名':'Undo sign-off'}</button>`:''}</div>`;
+  else if (past) h += `<div class="note" style="margin-top:14px;color:#c0392b">${zh?'这天没有主管签名。':'Nobody signed off this day.'}</div>`;
   else if (boss) h += `<div class="sec" style="margin-top:14px">✍️ ${zh?'主管签名 · Sign off':'Sign off'}</div><textarea id="clNote" rows="2" style="width:100%;box-sizing:border-box" placeholder="${zh?'没做好的项目 # / 问题':'Items not done # / issues'}"></textarea><button class="btn" style="width:100%;margin-top:8px" onclick="clSign()">${zh?'签名':'Sign off'} (${done}/${n})</button>`;
   else h += `<div class="note" style="margin-top:14px">${zh?'全部做好后，主管在这里签名。':'When everything is done, the supervisor signs off here.'}</div>`;
   b.innerHTML = h;
 }
 async function clTick(n){
-  if (!CL || CL.sign) return; const t = CL.ticks.find(x=>x.item===n), who = me.nickname || me.name;
+  if (!CL || CL.sign || CL.day !== todayISO()) return; const t = CL.ticks.find(x=>x.item===n), who = me.nickname || me.name;
   try {
     if (t) { if (!DEMO) await qq(sb.from('sop_check_ticks').delete().eq('checklist_code',CL.code).eq('day',CL.day).eq('item',n)); else DEMO_CLDB.ticks = DEMO_CLDB.ticks.filter(x=>!(x.checklist_code===CL.code && x.item===n)); CL.ticks = CL.ticks.filter(x=>x.item!==n); }
     else { const v = $('clv'+n) ? $('clv'+n).value.trim() : null; const row = {checklist_code:CL.code, day:CL.day, item:n, value:v||null, staff_id:String(me.id), who};
