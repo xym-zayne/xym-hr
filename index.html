@@ -275,7 +275,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v36';
+const APP_VERSION   = 'hr-v37';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1153,8 +1153,8 @@ const DEMO_DROWS = [
 async function loadDuty(){
   const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
   if (DEMO) return DU = {roles:DEMO_ROLES, rows:DEMO_DROWS, staff:[{id:'b',nickname:'Becky',duty_role:'FOH-Crew'},{id:'y',nickname:'Yee Voon',duty_role:null}], users:[{id:1,name:'厨师 (name TBC)',duty_role:'BOH-Cook',active:true}], cards:[], reads:[]};
-  const [roles, rows, cards, reads, checklists] = await Promise.all([q(sb.from('sop_roles').select('*').order('sort')), q(sb.from('sop_duty_rows').select('*').order('seq')), q(sb.from('sop_cards').select('code,role_code,seq,version,title:content->title,roles:content->roles').eq('active',true)), q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id))), q(sb.from('sop_checklists').select('code,sort,title').eq('active',true).order('sort')).catch(()=>[])]);
-  DU = { roles, rows, cards, reads, checklists, staff:[], users:[] };
+  const [roles, rows, cards, reads, checklists, chapters, unlocks, signs] = await Promise.all([q(sb.from('sop_roles').select('*').order('sort')), q(sb.from('sop_duty_rows').select('*').order('seq')), q(sb.from('sop_cards').select('code,role_code,seq,version,title:content->title,roles:content->roles').eq('active',true)), q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id))), q(sb.from('sop_checklists').select('code,sort,title').eq('active',true).order('sort')).catch(()=>[]), q(sb.from('sop_chapters').select('code,book,sort,title,roles,cards,must_sign').eq('active',true)).catch(()=>[]), q(sb.from('sop_unlocks').select('chapter_code').eq('staff_id', String(me.id))).catch(()=>[]), q(sb.from('sop_signs').select('chapter_code').eq('staff_id', String(me.id))).catch(()=>[])]);
+  DU = { roles, rows, cards, reads, checklists, chapters, unlocks:unlocks.map(x=>x.chapter_code), signs:signs.map(x=>x.chapter_code), staff:[], users:[] };
   try { const td = todayISO(); DU.today = (await api.roster(td, td)).find(x=>String(x.staff_id)===String(me.id)) || null; } catch(e){ DU.today = null; }
   if (me.role==='owner') {
     DU.staff = await q(sb.from('staff').select('id,code,nickname,name,duty_role,role,active').eq('active',true).not('role','in','(owner,viewer)').order('code'));
@@ -1190,16 +1190,17 @@ function paintDuty(el){
     h += `<div class="sec">📋 ${zh?'看哪个岗位':'View a duty role'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">`
       + DU.roles.map(r=>`<button class="small-btn" style="${r.code===code?'background:#2B2320;color:#fff':''}" onclick="dutyView='${r.code}';renderDuty()">${esc(zh?r.name_zh:r.name_en)}</button>`).join('') + `</div>`;
   }
+  h += booksHtml();                       // virtual booklet on top: owner sees all, staff only chapters the owner unlocked
   if (!code) { h += `<div class="card"><div class="note">${zh?'老板还没有给你分配岗位。':'Your duty role has not been assigned yet.'}</div></div>`; }
   else {
     h += `<div class="card hero"><div class="sub">${zh?'今天的岗位':'Duty role'}</div><div style="font-size:24px;font-weight:800">${esc(roleName(code))}</div><div class="sub">BSD · 10:00–21:30</div></div>`
        + `<div class="sec">🕘 ${zh?'每日流程':'Daily flow'}</div>` + todayDutyHtml(code);
   }
-  if (owner) { h += checklistsHtml(); h += handbookHtml(); }   // staff: hidden until the booklet + step-by-step unlock is ready (Zayne 21 Dec)
+  if (owner) h += checklistsHtml();       // checklists: owner only for now
   if (owner) {
     const opts = sel => `<option value="">–</option>` + DU.roles.map(r=>`<option value="${r.code}" ${r.code===sel?'selected':''}>${esc(zh?r.name_zh:r.name_en)}</option>`).join('');
     h += `<div class="sec">👥 ${zh?'分配岗位 – 系统里的员工':'Assign duty roles – staff in the app'}</div>`
-      + DU.staff.map(s=>`<div class="card" style="padding:8px 12px"><div class="split"><b>${esc(s.nickname||s.name)}</b><select onchange="setDutyRole('staff','${s.id}',this.value)">${opts(s.duty_role)}</select></div></div>`).join('')
+      + DU.staff.map(s=>`<div class="card" style="padding:8px 12px"><div class="split"><b>${esc(s.nickname||s.name)}</b><span style="display:flex;gap:6px;align-items:center"><button class="small-btn" onclick="openUnlocks('${s.id}')">📚 ${zh?'开书':'Books'}</button><select onchange="setDutyRole('staff','${s.id}',this.value)">${opts(s.duty_role)}</select></span></div></div>`).join('')
       + `<div class="sec">👨‍🍳 ${zh?'后场名单（不在系统里的员工，只记名字和岗位）':'Back-of-house list (not in the app: name + role only)'}</div>`
       + DU.users.map(u=>`<div class="card" style="padding:8px 12px"><div class="split" style="gap:6px"><input style="flex:1;min-width:0" value="${esc(u.name)}" onchange="renameDutyUser(${u.id},this.value)"><select onchange="setDutyRole('user',${u.id},this.value)">${opts(u.duty_role)}</select><button class="small-btn" onclick="delDutyUser(${u.id})">✕</button></div></div>`).join('')
       + `<button class="small-btn" style="margin-top:6px" onclick="addDutyUser()">＋ ${zh?'加一个人':'Add a person'}</button>`;
@@ -1354,6 +1355,121 @@ async function clUnsign(){
   try { if (!DEMO) await qq(sb.from('sop_check_signs').delete().eq('checklist_code',CL.code).eq('day',CL.day)); else DEMO_CLDB.signs = DEMO_CLDB.signs.filter(s=>s.checklist_code!==CL.code);
     CL.sign = null; paintChecklist(); } catch(e){ toast(errMsg(e)); }
 }
+// ---- Virtual booklet (Zayne 21 Dec): bookshelf -> book -> chapters -> one page per task; owner unlocks chapters per person ----
+const BOOKS = [{id:'sop', icon:'📕', col:'#791F1F', bg:'#FCEBEB', t:{en:'SOP handbook',zh:'工作手册',my:'SOP လက်စွဲ',bn:'SOP হ্যান্ডবুক',ta:'SOP கையேடு'}},
+               {id:'recipe', icon:'📗', col:'#633806', bg:'#FAEEDA', t:{en:'Recipe book',zh:'食谱',my:'ချက်နည်းစာအုပ်',bn:'রেসিপি বই',ta:'சமையல் புத்தகம்'}}];
+let RD = null, BK = null, UL = null, rdX = null;
+const tx2 = o => { const l = cardLangGet(); return [(o&&o.en)||'', l!=='en' && o && o[l] ? o[l] : '']; };
+const isRead = code => { const c = (DU.cards||[]).find(x=>x.code===code); return !!c && (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version); };
+function chState(c){
+  if (me.role==='owner') return 'open';
+  if (c.roles && !c.roles.includes(me.duty_role)) return 'hidden';
+  if (!(DU.unlocks||[]).includes(c.code)) return 'locked';
+  if (c.code!=='S1' && (DU.chapters||[]).some(x=>x.code==='S1') && !(DU.signs||[]).includes('S1')) return 'needsign';
+  return 'open';
+}
+function chGroup(c){ const zh = lang==='zh'; if (c.book!=='sop') return ''; const n = (/^S(\d)/.exec(c.code)||[])[1]||''; const base = zh ? `第 ${n} 章` : `Chapter ${n}`; return n==='3' ? `${base} · ${zh?'我的工作':'My work'} – ${roleName(c.roles&&c.roles[0])}` : base; }
+function booksHtml(){
+  const chs = DU.chapters||[]; if (!chs.length) return '';
+  const zh = lang==='zh', own = me.role==='owner';
+  const shelf = BOOKS.map(b => {
+    const cs = chs.filter(c=>c.book===b.id && chState(c)!=='hidden');
+    if (!own && !cs.some(c=>(DU.unlocks||[]).includes(c.code))) return '';
+    const pages = cs.filter(c=>chState(c)==='open').flatMap(c=>c.cards), rd = pages.filter(isRead).length, pct = pages.length ? Math.round(rd*100/pages.length) : 0, [a,o] = tx2(b.t);
+    return `<div onclick="openBook('${b.id}')" style="flex:0 0 150px;scroll-snap-align:start;cursor:pointer"><div style="height:200px;border-radius:4px 12px 12px 4px;border-left:10px solid ${b.col};background:${b.bg};padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:2px 3px 0 rgba(0,0,0,.08)">
+      <div style="font-size:11px;color:${b.col}">小夜猫板面 · XYM</div><div><div style="font-size:34px;line-height:1.1">${b.icon}</div><div style="font-size:18px;font-weight:800;color:${b.col};margin-top:4px">${esc(a)}</div>${o?`<div style="font-size:13px;color:${b.col}">${esc(o)}</div>`:''}</div>
+      <div><div style="height:6px;background:rgba(0,0,0,.08);border-radius:3px"><div style="width:${pct}%;height:100%;background:#2e7d32;border-radius:3px"></div></div><div style="font-size:11px;color:${b.col};margin-top:4px">${pages.length ? `${rd}/${pages.length} ${zh?'页已读':'pages read'}` : '🔒'}</div></div></div></div>`; }).join('');
+  if (!shelf) return '';
+  return `<div class="sec">📚 ${zh?'我的书':'My books'}</div><div style="display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;-webkit-overflow-scrolling:touch">${shelf}</div>`;
+}
+const pageShell = (back, title) => `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px"><button onclick="${back}" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0;white-space:nowrap">‹ ${lang==='zh'?'返回':'Back'}</button><span style="font-size:13px;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${title}</span></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"></div>`;
+function openBook(id){ RD = null; BK = id; clPage(); paintBook(); }
+function paintBook(){
+  const b = BOOKS.find(x=>x.id===BK), p = $('cardPage'), zh = lang==='zh', own = me.role==='owner'; if (!b || !p) return;
+  const [a,o] = tx2(b.t), cl = cardLangGet();
+  p.innerHTML = pageShell('closeCard()', esc(a)); p.scrollTop = 0;
+  const chs = (DU.chapters||[]).filter(c=>c.book===BK && chState(c)!=='hidden').sort((x,y)=>x.sort-y.sort);
+  let h = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${Object.keys(CARD_LANGS).map(l=>`<button class="small-btn" style="${l===cl?'background:#2B2320;color:#fff':''}" onclick="localStorage.setItem('xymhr_cardlang','${l}');paintBook()">${CARD_LANGS[l]}</button>`).join('')}</div>
+    <div style="font-size:24px;font-weight:800;color:${b.col}">${b.icon} ${esc(a)}</div>${o?`<div class="sub" style="font-size:16px">${esc(o)}</div>`:''}`;
+  let grp = null;
+  for (const c of chs) {
+    const g = chGroup(c); if (g!==grp) { grp = g; if (g) h += `<div class="sec" style="margin-top:16px">${esc(g)}</div>`; }
+    const st = chState(c), n = c.cards.length, r = c.cards.filter(isRead).length, signed = (DU.signs||[]).includes(c.code), [ta,to] = tx2(c.title);
+    const right = st!=='open' ? '<span style="font-size:18px">🔒</span>' : (c.must_sign && !own ? (signed ? '<span style="color:#2e7d32;font-weight:700">✍️ ✓</span>' : `<span style="color:#c0392b;font-size:12px;font-weight:700">${zh?'要签名':'Sign'}</span>`) : (n && r===n ? '<span style="color:#2e7d32;font-weight:700">✓</span>' : `<span class="sub">${r}/${n}</span>`));
+    h += `<div ${st==='open'?`onclick="openChapter('${c.code}',0)" style="cursor:pointer"`:''}><div class="card" style="padding:11px 12px;margin:6px 0;${st!=='open'?'opacity:.5':''}"><div class="split" style="gap:8px"><span><b style="font-size:15px">${esc(ta)}</b>${to?`<div class="sub">${esc(to)}</div>`:''}</span>${right}</div>
+      ${st==='needsign'?`<div class="sub" style="color:#c0392b;margin-top:2px">${zh?'先读完并签第一章':'Finish and sign chapter 1 first'}</div>`:''}${st==='locked'?`<div class="sub" style="margin-top:2px">${zh?'还没开放':'Not open yet'}</div>`:''}</div></div>`;
+  }
+  $('cardBody').innerHTML = h;
+}
+function mediaHtml(k){
+  const own = me.role==='owner', yt = u => (/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/.exec(u||'')||[])[1];
+  const ph = t => `<div style="margin:10px 0;border:2px dashed #d4cabb;border-radius:12px;padding:16px;text-align:center;color:#8a7f70;font-size:13px">${t}</div>`;
+  let h = '';
+  if (k.video) { const id = yt(k.video); h += id ? `<div style="position:relative;padding-top:56.25%;margin:10px 0;border-radius:12px;overflow:hidden;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${id}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen></iframe></div>` : `<video src="${esc(k.video)}" controls playsinline style="width:100%;border-radius:12px;margin:10px 0;background:#000"></video>`; }
+  else if (own) h += ph('🎬 视频位置 · Video space (empty)');
+  if (k.photo) h += `<img src="${esc(k.photo)}" alt="" style="width:100%;border-radius:12px;margin:4px 0 8px">`;
+  else if (own) h += ph('📷 照片位置 · Photo space (empty)');
+  return h;
+}
+function openChapter(code, i){ RD = {ch:code, i:i||0}; rdShow(); }
+async function rdShow(){
+  const c = (DU.chapters||[]).find(x=>x.code===RD.ch), p = $('cardPage'); if (!c || !p) return;
+  const n = c.cards.length, zh = lang==='zh', own = me.role==='owner'; RD.i = Math.max(0, Math.min(RD.i, n)); const i = RD.i, [ta] = tx2(c.title);
+  p.innerHTML = pageShell('RD=null;paintBook()', `${esc(ta)} · ${Math.min(i+1,n)}/${n}`); p.scrollTop = 0;
+  const b = $('cardBody'), bar = `<div style="display:flex;gap:3px;margin-bottom:12px">${c.cards.map((x,j)=>`<div style="flex:1;height:4px;border-radius:2px;background:${j<=i?'#8E2424':'#e7e1d6'}"></div>`).join('')}</div>`;
+  if (i===n) {
+    const signed = (DU.signs||[]).includes(c.code);
+    b.innerHTML = bar + `<div style="text-align:center;padding:28px 6px"><div style="font-size:46px">${c.must_sign?'✍️':'🎉'}</div><div style="font-size:19px;font-weight:800;margin-top:8px">${esc(ta)}</div>`
+      + (c.must_sign && !own ? (signed ? `<div class="note" style="margin-top:10px;color:#2e7d32">${zh?'你已签名同意 ✓':'You have signed and accepted ✓'}</div>`
+          : `<div style="margin:12px 0 16px;font-size:15px">${zh?'我已经读完，明白并同意以上所有规定。':'I have read, understood and accept all the rules above.'}</div><button class="btn" style="width:100%" onclick="rdSign()">✍️ ${zh?'我同意并签名':'I accept and sign'}</button>`)
+        : `<div class="note" style="margin-top:10px">${zh?'这一章读完了！':'Chapter finished!'}</div>`)
+      + `<div style="display:flex;gap:10px;margin-top:18px"><button class="btn" style="flex:1;background:#fff;color:#2A211D;border:1px solid #d9d0c2" onclick="rdGo(-1)">‹ ${zh?'上一页':'Back'}</button><button class="btn" style="flex:1" onclick="RD=null;paintBook()">${zh?'回到目录':'Chapters'}</button></div></div>`;
+    return;
+  }
+  b.innerHTML = bar + '<div class="note">…</div>';
+  const code = c.cards[i];
+  try { await cardContent(code); } catch(e){ b.textContent = errMsg(e); return; }
+  if (!RD || RD.ch!==c.code || RD.i!==i) return;
+  b.innerHTML = bar + cardHtml(code) + `<div style="display:flex;gap:10px;margin-top:20px"><button class="btn" style="flex:1;background:#fff;color:#2A211D;border:1px solid #d9d0c2;${i===0?'visibility:hidden':''}" onclick="rdGo(-1)">‹ ${zh?'上一页':'Back'}</button><button class="btn" style="flex:1" onclick="rdGo(1)">${i===n-1?(zh?'完成':'Finish'):(zh?'下一页':'Next')} ›</button></div>`;
+  b.querySelectorAll('button[onclick^="markRead"]').forEach(x=>x.remove());
+  if (!own) markRead(code, true);
+}
+function rdGo(d){ if (!RD) return; RD.i += d; rdShow(); }
+async function rdSign(){
+  const ch = RD && RD.ch; if (!ch) return;
+  try { if (!DEMO) await qq(sb.from('sop_signs').insert({staff_id:String(me.id), chapter_code:ch})); (DU.signs ||= []).push(ch); toast(lang==='zh'?'已签名 ✓':'Signed ✓',1200); rdShow(); } catch(e){ toast(errMsg(e)); }
+}
+document.addEventListener('touchstart', e => { rdX = (RD && e.target.closest && e.target.closest('#cardPage') && !e.target.closest('iframe,video,input,textarea')) ? e.touches[0].clientX : null; }, {passive:true});
+document.addEventListener('touchend', e => { if (RD && rdX!==null) { const dx = e.changedTouches[0].clientX - rdX, c = (DU.chapters||[]).find(x=>x.code===RD.ch); if (c && Math.abs(dx) > 70) { if (dx<0 && RD.i < c.cards.length) rdGo(1); else if (dx>0 && RD.i > 0) rdGo(-1); } } rdX = null; }, {passive:true});
+async function openUnlocks(sid){
+  const s = (DU.staff||[]).find(x=>String(x.id)===String(sid)); if (!s) return; RD = null;
+  const p = clPage(); p.innerHTML = pageShell('closeCard()', esc(s.nickname||s.name)); p.scrollTop = 0; $('cardBody').innerHTML = '<div class="note">…</div>';
+  try {
+    let ul = [], sg = [], rd = [];
+    if (!DEMO) [ul, sg, rd] = await Promise.all([qq(sb.from('sop_unlocks').select('chapter_code').eq('staff_id',String(sid))), qq(sb.from('sop_signs').select('chapter_code,at').eq('staff_id',String(sid))), qq(sb.from('sop_reads').select('card_code,version').eq('staff_id',String(sid)))]);
+    UL = {sid:String(sid), name:s.nickname||s.name, role:s.duty_role, ul:ul.map(x=>x.chapter_code), sg, rd}; paintUnlocks();
+  } catch(e){ const b = $('cardBody'); if (b) b.textContent = errMsg(e); }
+}
+function paintUnlocks(){
+  const zh = lang==='zh', b = $('cardBody'); if (!b || !UL) return;
+  const chs = (DU.chapters||[]).filter(c=>!c.roles || c.roles.includes(UL.role)).sort((x,y)=>x.sort-y.sort);
+  let h = `<div style="font-size:20px;font-weight:800">📚 ${esc(UL.name)}</div><div class="sub">${esc(roleName(UL.role))}</div>
+    <div class="note" style="margin:6px 0 10px">${zh?'点按钮 = 开 / 关这一章给这个人看。第一章要先读完签名，其他开了的章才看得到。':'Tap to open / lock a chapter for this person. Chapter 1 must be read and signed before other open chapters show.'}</div>`;
+  if (!UL.role) h += `<div class="note" style="color:#c0392b">${zh?'先给这个人分配岗位，才会出现第三章和食谱。':'Set a duty role first; chapter 3 and recipes depend on it.'}</div>`;
+  let bk = '';
+  for (const c of chs) {
+    if (c.book!==bk) { bk = c.book; const B = BOOKS.find(x=>x.id===bk); h += `<div class="sec" style="margin-top:14px">${B.icon} ${esc(zh?B.t.zh:B.t.en)}</div>`; }
+    const on = UL.ul.includes(c.code), n = c.cards.length, r = c.cards.filter(code=>{ const cc = DU.cards.find(x=>x.code===code); return cc && UL.rd.some(x=>x.card_code===code && x.version===cc.version); }).length, sg = UL.sg.find(x=>x.chapter_code===c.code);
+    h += `<div class="card" style="padding:8px 12px;margin:5px 0"><div class="split" style="gap:8px"><span style="min-width:0"><b>${esc((c.book==='sop' ? chGroup(c)+' · ' : '') + (zh ? c.title.zh : c.title.en))}</b><div class="sub">${r}/${n} ${zh?'页已读':'read'}${c.must_sign ? (sg ? ' · ✍️ '+(zh?'已签 ':'signed ')+esc(String(sg.at).slice(0,10)) : ' · '+(zh?'未签名':'not signed')) : ''}</div></span>
+      <button class="small-btn" style="white-space:nowrap;${on?'background:#2e7d32;color:#fff':''}" onclick="toggleUnlock('${c.code}')">${on ? (zh?'已开 ✓':'Open ✓') : (zh?'锁着 🔒':'Locked 🔒')}</button></div></div>`;
+  }
+  b.innerHTML = h;
+}
+async function toggleUnlock(code){
+  if (!UL) return; const on = UL.ul.includes(code);
+  try { if (!DEMO) { if (on) await qq(sb.from('sop_unlocks').delete().eq('staff_id',UL.sid).eq('chapter_code',code)); else await qq(sb.from('sop_unlocks').insert({staff_id:UL.sid, chapter_code:code, by_who:me.nickname||me.name})); }
+    UL.ul = on ? UL.ul.filter(x=>x!==code) : UL.ul.concat(code); paintUnlocks(); } catch(e){ toast(errMsg(e)); }
+}
 const cardLangGet = () => localStorage.getItem('xymhr_cardlang') || (lang==='zh' ? 'zh' : 'en');
 function cardHtml(code){
   const c = DU.cards.find(x=>x.code===code); if (!c) return '';
@@ -1366,7 +1482,7 @@ function cardHtml(code){
   return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${Object.keys(CARD_LANGS).map(l=>`<button class="small-btn" style="${l===cl?'background:#2B2320;color:#fff':''}" onclick="setCardLang('${code}','${l}')">${CARD_LANGS[l]}</button>`).join('')}</div>
     <div style="font-size:19px;font-weight:800">${B(k.title,17)}</div>
     ${clBtn}<div class="sub" style="margin-top:6px">${esc(code)}${row?' · '+esc(row.time_range||''):''}${row&&row.minutes?' · '+row.minutes+' min':''} · v${c.version}</div>
-    ${H('why')}${B(k.why)}
+    ${mediaHtml(k)}${H('why')}${B(k.why)}
     ${H('steps')}${k.steps.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1">${B(s)}${s.media?`<img src="${esc(s.media)}" style="width:100%;border-radius:10px;margin-top:6px">`:''}</div></div>`).join('')}
     ${H('std')}<div style="border-left:4px solid #2e7d32;padding-left:10px">${B(k.std)}</div>
     ${H('bad')}<div style="border-left:4px solid #c0392b;padding-left:10px">${B(k.bad)}</div>
@@ -1386,15 +1502,15 @@ async function cardContent(code){
   c.content = data.content; try { localStorage.setItem(key, JSON.stringify(c.content)); } catch(e){}
   return c.content;
 }
-function closeCard(){ const p = $('cardPage'); if (p) { p.remove(); if (history.state?.card) history.back(); } }
-window.addEventListener('popstate', () => { const p = $('cardPage'); if (p) p.remove(); });
-function setCardLang(code, l){ localStorage.setItem('xymhr_cardlang', l); const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); }
-async function markRead(code){
+function closeCard(){ RD = null; const p = $('cardPage'); if (p) { p.remove(); if (history.state?.card) history.back(); } }
+window.addEventListener('popstate', () => { RD = null; const p = $('cardPage'); if (p) p.remove(); });
+function setCardLang(code, l){ localStorage.setItem('xymhr_cardlang', l); if (RD) return rdShow(); const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); }
+async function markRead(code, quiet){
   const c = DU.cards.find(x=>x.code===code); if (!c) return;
   if ((DU.reads||[]).some(r=>r.card_code===code && r.version===c.version)) return;
   try {
     if (!DEMO) { const {error} = await sb.from('sop_reads').upsert({staff_id:String(me.id), card_code:code, version:c.version}, {onConflict:'staff_id,card_code,version', ignoreDuplicates:true}); if (error) throw error; }
-    (DU.reads ||= []).push({card_code:code, version:c.version}); const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); toast('✓',1000);
+    (DU.reads ||= []).push({card_code:code, version:c.version}); if (quiet) return; const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); toast('✓',1000);
   } catch(e){ toast(errMsg(e)); }
 }
 async function setDutyRole(kind, id, role){
