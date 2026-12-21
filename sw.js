@@ -1,6 +1,6 @@
 // XYM HR – fast start: the app shell opens straight from the phone (cache first) and refreshes quietly in the background.
 // Data (Supabase) always goes to the network. Each release bumps CACHE so the new shell is downloaded fresh.
-const CACHE = 'xym-hr-v27';
+const CACHE = 'xym-hr-v28';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, {cache:'reload'})).then(r => r.ok && c.put(u, r)).catch(()=>{})))).catch(()=>{})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
