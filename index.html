@@ -288,7 +288,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v44';
+const APP_VERSION   = 'hr-v45';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -887,6 +887,7 @@ async function loadGrow(){
   return G;
 }
 function modsFor(pc){ return G.mods.filter(m=>m.position_code===pc).sort((a,b)=>a.sort-b.sort); }
+const modNo = m => { if (!/^T/.test(m.code)) return ''; return modsFor(m.position_code).filter(x=>/^T/.test(x.code)).findIndex(x=>x.code===m.code)+1 + '.'; };   // each level counts from 1; codes stay internal
 function nextPos(pc){ const p = G.pos.find(x=>x.code===pc); return p && G.pos.find(x=>x.seq===p.seq+1); }
 function progress(sid, pc){ const ms = modsFor(pc); const done = ms.filter(m=>G.tr.some(t=>t.staff_id===sid && t.module_code===m.code)).length; return [done, ms.length]; }
 function bar(done, total, col){ const pct = total ? Math.round(done*100/total) : 0;
@@ -898,7 +899,7 @@ function modList(sid, pc, canTick){
     const last = markOf(sid, m.code), mine = canTick && !viewOnly && (me.role==='owner' || !/^老板/.test(m.sign_by||''));
     return `<div class="item" style="margin:6px 0">
       <input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${t?'checked':''} ${mine?'':'disabled'} onchange="tickModule('${sid}','${m.code}',this.checked)">
-      <div style="flex:1;cursor:pointer" role="button" tabindex="0" onclick="openMark('${sid}','${m.code}')"><b>${esc(m.code)}</b> ${esc(zh?m.title_zh:m.title_en)}${last?` <b style="color:${last.last_passed?'var(--green)':'var(--red2)'}">${last.last_score}</b>`:''}
+      <div style="flex:1;cursor:pointer" role="button" tabindex="0" onclick="openMark('${sid}','${m.code}')"><b>${modNo(m)}</b> ${esc(zh?m.title_zh:m.title_en)}${last?` <b style="color:${last.last_passed?'var(--green)':'var(--red2)'}">${last.last_score}</b>`:''}
         <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')) + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${(b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' '))}`:''))}</div></div><span class="k">›</span></div>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
 }
 async function renderGrow(){
@@ -978,7 +979,7 @@ function drawMark(open){
     return `<div class="card" style="padding:12px 14px"><div class="split" style="align-items:flex-start"><div><b>${esc(zh?i.task.zh:i.task.en)}</b>${i.key_item?`<div class="k" style="color:var(--red2);font-size:13px">⚠ ${zh?'关键：没做到就不合格':'Key: not done = not a pass'}</div>`:''}</div><b>${i.marks}</b></div>
       ${MK.edit ? `<div style="display:flex;gap:8px;margin-top:8px">${b(1, zh?'✓ 做到':'✓ Did it','#2E7D4F')}${b(0, zh?'✗ 没做到':'✗ Did not','#B23A3A')}</div>` : ''}
       ${was===null ? '' : `<div class="sub" style="margin-top:6px;color:${was?'var(--green)':'var(--red2)'}">${zh?'上次：':'Last time: '}${was?(zh?'✓ 做到':'✓ did it'):(zh?'✗ 没做到':'✗ did not')}</div>`}</div>`; };
-  const html = `<h3>${esc(MK.m.code)} ${esc(zh?MK.m.title_zh:MK.m.title_en)}</h3><div class="note">${own?(zh?'考核时会看这些点':'These points are checked'):esc(MK.name)} · ${zh?'合格':'Pass'} ${MK.pass}</div>
+  const html = `<h3>${modNo(MK.m)} ${esc(zh?MK.m.title_zh:MK.m.title_en)}</h3><div class="note">${own?(zh?'考核时会看这些点':'These points are checked'):esc(MK.name)} · ${zh?'合格':'Pass'} ${MK.pass}</div>
     ${p ? `<div class="card"><b style="font-size:20px;color:${p.passed?'var(--green)':'var(--red2)'}">${p.score}</b> ${zh?(p.passed?'合格':'不合格'):(p.passed?'passed':'not passed')} · ${new Date(p.at).toLocaleDateString('en-GB')}${p.by_name?' · '+esc(p.by_name):''}${p.note?`<div class="sub">${esc(p.note)}</div>`:''}</div>` : ''}
     ${MK.items.map(pt).join('')}
     ${MK.edit ? `<label class="field"><span>${zh?'备注':'Note'}</span><textarea id="mkNote" rows="2" oninput="MK.note=this.value">${esc(MK.note||'')}</textarea></label><div class="count" id="mkSum"></div><button class="btn green" id="mkSave" onclick="saveMark()">${zh?'保存分数':'Save marks'}</button>` : ''}
