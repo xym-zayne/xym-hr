@@ -288,7 +288,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v45';
+const APP_VERSION   = 'hr-v46';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -299,7 +299,7 @@ const T = {
   lgMine:'请假记录',lgOthers:'同事请假',lgPending:'等批准',lgPH:'公共假期',lgClosed:'店休',
   applyBtn:'＋ 请假',myRequests:'我的申请',toApprove:'等待批准',teamBal:'全员假期余额',
   teamNote:'可用 = 截至今天已赚取、未使用的天数。点名字看每一笔请假。',menuCal:'📅 日历',menuMine:'🧾 请假记录',menuApprove:'✅ 批准请假',
-  menuTeam:'👥 全员余额',tSet:'设定',tGrow:'成长',setCl:'店休日',setClNote:'「用补假」= 那天每个员工用掉 1 天补假（例如过年）。普通店休算进每月 4 天休息。',setClAdd:'加店休日',setPh:'公共假期',setPhNote:'打勾 = 这天过了，每人得 1 天补假（每年选 11 天）。',setPhAdd:'加假期',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'请假记录',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
+  menuTeam:'👥 全员余额',tSet:'设定',tGrow:'成长',setCl:'店休日',setClNote:'「用补假」= 那天每个员工用掉 1 天补假（例如过年）。普通店休算进每月 4 天休息。',setClAdd:'加店休日',setPh:'公共假期',setPhNote:'打勾 = 这天过了，每人得 1 天补假（每年选 11 天）。',setPhAdd:'加假期',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'请假记录',tAp:'假期',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
   types:{LEAVE:'年假/公假',SL:'病假',HL:'住院假',ML:'产假',PL:'陪产假',UL:'无薪假'},
   status:{pending:'等待批准',approved:'已批准',rejected:'不批准',cancelled:'已取消'},
   apply:'申请请假',type:'假期种类',from:'开始日期',to:'结束日期',halfDay:'半天',full:'全天',am:'上午',pm:'下午',
@@ -315,7 +315,7 @@ const T = {
   lgMine:'Leave history',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
   applyBtn:'＋ Leave',myRequests:'My requests',toApprove:'Waiting for approval',teamBal:'Team leave balance',
   teamNote:'Available = days earned up to today and not yet used. Tap a name to see every leave.',menuCal:'📅 Calendar',menuMine:'🧾 Leave history',menuApprove:'✅ Approve leave',
-  menuTeam:'👥 Team balance',tSet:'Settings',tGrow:'Growth',setCl:'Closing days',setClNote:'"Uses replacement leave" = every staff member uses 1 replacement day (e.g. CNY). Normal closing days count toward the 4 monthly rest days.',setClAdd:'Add closing day',setPh:'Public holidays',setPhNote:'Ticked = each staff member earns 1 replacement day when it passes (pick 11 a year).',setPhAdd:'Add holiday',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'Leave history',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  menuTeam:'👥 Team balance',tSet:'Settings',tGrow:'Growth',setCl:'Closing days',setClNote:'"Uses replacement leave" = every staff member uses 1 replacement day (e.g. CNY). Normal closing days count toward the 4 monthly rest days.',setClAdd:'Add closing day',setPh:'Public holidays',setPhNote:'Ticked = each staff member earns 1 replacement day when it passes (pick 11 a year).',setPhAdd:'Add holiday',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'Leave history',tAp:'Leave',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   types:{LEAVE:'Annual / replacement',SL:'Sick',HL:'Hospitalisation',ML:'Maternity',PL:'Paternity',UL:'Unpaid'},
   status:{pending:'Waiting',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'},
   apply:'Apply for leave',type:'Type of leave',from:'From',to:'To',halfDay:'Half day',full:'Full day',am:'Morning',pm:'Afternoon',
@@ -527,18 +527,19 @@ function toggleLang(){ lang = lang==='zh' ? 'en' : 'zh'; localStorage.setItem('x
 
 /* =================== PAGES & MENU =================== */
 function setPage(p){
-  const historyLink = p==='mine';
+  const historyLink = p==='mine', merged = me.role==='owner';   // owner: approvals + leave balances on one page (Zayne 22 Dec)
+  if (merged && p==='team') p='approve';
   if (historyLink) p='cal';
   const leaveVisible = p==='cal' && canRequestLeave();
   $('leavePanel').classList.toggle('hide', !leaveVisible);
   if (!leaveVisible || historyLink) $('leavePanel').open = leaveVisible && historyLink;
   page = p;
-  for (const [id,k] of [['pCal','cal'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow'],['pDuty','duty']]) $(id).classList.toggle('hide', k!==p);
+  for (const [id,k] of [['pCal','cal'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow'],['pDuty','duty']]) $(id).classList.toggle('hide', k!==p && !(merged && k==='team' && p==='approve'));
   $('hSub').textContent = {cal:'BSD', approve:t('tAp'), team:t('tTeam'), set:t('tSet'), grow:t('tGrow'), duty:(lang==='zh'?'岗位':'My duty')}[p] || 'BSD';
   if (viewOnly) $('hSub').textContent += lang==='zh' ? ' · 👁 只能查看' : ' · 👁 View only';
   $('bApply').classList.toggle('hide', !leaveVisible);
   drawTabs();
-  if (p==='cal') { renderMonth(); if(leaveVisible) renderMine(); } if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow(); if (p==='duty') renderDuty();
+  if (p==='cal') { renderMonth(); if(leaveVisible) renderMine(); } if (p==='approve') renderApprove(); if (p==='team' || (merged && p==='approve')) renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow(); if (p==='duty') renderDuty();
   window.scrollTo(0,0);
 }
 function drawTabs(){
@@ -546,7 +547,7 @@ function drawTabs(){
   const tabs = [['duty','📋',lang==='zh'?'岗位':'Duty'],['cal','📅',t('tCal')]];   // Duty first (Zayne 22 Dec)
 
   if (owner) tabs.push(['approve','✅',t('tAp'),pendingCount]);
-  if (mgr) tabs.push(['team','👥',t('tTeam')]);
+  if (mgr && !owner) tabs.push(['team','👥',t('tTeam')]);
   if (me.role!=='viewer') tabs.push(['grow','🌱',t('tGrow')]);
 
   if (owner) tabs.push(['set','⚙️',t('tSet')]);
@@ -843,10 +844,10 @@ async function renderApprove(){
         <button class="btn ghost" style="margin:0" onclick="askReject(${r.id})">${t('reject')}</button></div></div>`; }).join('');
   } catch(e){ $('apList').textContent = errMsg(e); }
 }
-async function doApprove(id){ try { await api.approve(id); toast(t('approved')+' ✓'); monthCache={}; updateBadge(); renderApprove(); } catch(e){ toast(errMsg(e), 5000); } }
+async function doApprove(id){ try { await api.approve(id); toast(t('approved')+' ✓'); monthCache={}; updateBadge(); renderApprove(); renderTeam(); } catch(e){ toast(errMsg(e), 5000); } }
 function askReject(id){ sheet(`<h3>${t('reject')}</h3><label class="field"><span>${t('rejectWhy')}</span><textarea id="rjN" rows="2"></textarea></label>
   <button class="btn" onclick="doReject(${id})">${t('reject')}</button><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`); }
-async function doReject(id){ try { await api.reject(id, $('rjN').value.trim()); closeSheet(); toast(t('status').rejected); monthCache={}; updateBadge(); renderApprove(); } catch(e){ toast(errMsg(e)); } }
+async function doReject(id){ try { await api.reject(id, $('rjN').value.trim()); closeSheet(); toast(t('status').rejected); monthCache={}; updateBadge(); renderApprove(); renderTeam(); } catch(e){ toast(errMsg(e)); } }
 async function viewDoc(path){ try { const u = await api.docUrl(path); sheet(`<img src="${u}" style="width:100%;border-radius:12px"><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`); } catch(e){ toast(errMsg(e)); } }
 
 /* =================== TEAM BALANCE =================== */
