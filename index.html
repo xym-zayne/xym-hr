@@ -288,7 +288,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v43';
+const APP_VERSION   = 'hr-v44';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -350,7 +350,7 @@ let viewOnly = false;   // true while the view-only account (staff role 'viewer'
 function guardWrites(){
   const deny = () => { const res = {data:null, count:0, error:{message: lang==='zh' ? '👁 只能查看，不能更改' : '👁 View only, nothing was changed'}};
     const p = new Proxy({}, {get:(_,k)=> k==='then' ? (ok,no)=>Promise.resolve(res).then(ok,no) : ()=>p}); return p; };
-  const READ = ['calendar_items','balances','preview_days','roster_month','ping','review_total'];
+  const READ = ['calendar_items','balances','preview_days','roster_month','ping','review_total','exam_list','exam_marks'];
   const from = sb.from.bind(sb), rpc = sb.rpc.bind(sb);
   sb.from = tb => { const q = from(tb); if (viewOnly) for (const m of ['insert','update','upsert','delete']) q[m] = deny; return q; };
   sb.rpc = (n,...a) => viewOnly && !READ.includes(n) ? deny() : rpc(n,...a);
@@ -895,16 +895,18 @@ function gradeDots(g){ return [1,2,3,4,5].map(i=>`<span style="display:inline-bl
 function modList(sid, pc, canTick){
   const zh = lang==='zh';
   return modsFor(pc).map(m=>{ const t = G.tr.find(x=>x.staff_id===sid && x.module_code===m.code);
-    return `<label class="item" style="cursor:${canTick?'pointer':'default'};margin:6px 0">
-      <input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${t?'checked':''} ${canTick?'':'disabled'} onchange="tickModule('${sid}','${m.code}',this.checked)">
-      <div style="flex:1"><b>${esc(m.code)}</b> ${esc(zh?m.title_zh:m.title_en)}
-        <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')) + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${(b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' '))}`:''))}</div></div></label>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
+    const last = markOf(sid, m.code), mine = canTick && !viewOnly && (me.role==='owner' || !/^老板/.test(m.sign_by||''));
+    return `<div class="item" style="margin:6px 0">
+      <input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${t?'checked':''} ${mine?'':'disabled'} onchange="tickModule('${sid}','${m.code}',this.checked)">
+      <div style="flex:1;cursor:pointer" role="button" tabindex="0" onclick="openMark('${sid}','${m.code}')"><b>${esc(m.code)}</b> ${esc(zh?m.title_zh:m.title_en)}${last?` <b style="color:${last.last_passed?'var(--green)':'var(--red2)'}">${last.last_score}</b>`:''}
+        <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')) + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${(b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' '))}`:''))}</div></div><span class="k">›</span></div>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
 }
 async function renderGrow(){
   const zh = lang==='zh', el = $('growBody'); el.innerHTML = `<div class="note">…</div>`;
   try { await loadGrow(); } catch(e){ el.textContent = errMsg(e); return; }
   let h = '';
   const mine = G.team.find(s=>s.id===me.id);
+  if (mine) await loadMarks(mine.id);
   if (mine && mine.position_code) {
     const p = G.pos.find(x=>x.code===mine.position_code), nx = nextPos(mine.position_code);
     const [d,t] = progress(mine.id, mine.position_code);
@@ -935,7 +937,8 @@ async function renderGrow(){
   if (!h) h = `<div class="empty"><div>🌱</div>${zh?'还没有设定职位':'No position set yet'}</div>`;
   el.innerHTML = h;
 }
-function openGrowStaff(sid){
+async function openGrowStaff(sid){
+  await loadMarks(sid);
   const zh = lang==='zh', s = G.team.find(x=>x.id===sid), owner = me.role==='owner';
   const nx = s.position_code && nextPos(s.position_code);
   sheet(`<h3><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</h3>
@@ -948,6 +951,49 @@ function openGrowStaff(sid){
     <div class="sec">📚 ${esc(posName(s.position_code))}</div>${s.position_code?modList(s.id, s.position_code, true):''}
     ${nx?`<div class="note">🔒 ${zh?'下一级（升级后才打开）：':'Next level (opens after promotion): '}${esc(zh?nx.name_zh:nx.name_en)}</div>`:''}
     <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
+/* ---- marking sheet: small points per training item (29 Exams.sql: exam_papers kind 'action') ---- */
+let MK = null;
+const markOf = (sid, code) => G.ex?.[sid]?.find(x=>x.kind==='action' && x.modules.includes(code) && x.tries>0);
+async function loadMarks(sid){
+  G.ex = G.ex || {}; if (DEMO) { G.ex[sid] = G.ex[sid] || []; return; }
+  const {data} = await sb.rpc('exam_list', {p_staff:sid}); G.ex[sid] = data || [];
+}
+async function openMark(sid, code){
+  const zh = lang==='zh', m = G.mods.find(x=>x.code===code), s = G.team.find(x=>x.id===sid), paper = G.ex?.[sid]?.find(x=>x.kind==='action' && x.modules.includes(code));
+  if (!paper) { toast(zh?'还没有评分表':'No marking sheet yet'); return; }
+  try {
+    const a = await sb.from('exam_action_items').select('*').eq('paper', paper.paper).order('sort'); if (a.error) throw a.error;
+    const b = await sb.rpc('exam_marks', {p_staff:sid, p_paper:paper.paper}); if (b.error) throw b.error;
+    MK = {sid, code, paper:paper.paper, pass:paper.pass, items:a.data, past:b.data||[], v:{}, name:s.nickname||s.name, m,
+          edit: !viewOnly && sid!==me.id && (me.role==='owner' || (me.role==='supervisor' && !/^老板/.test(m.sign_by||'')))};
+  } catch(e){ toast(errMsg(e), 4000); return; }
+  drawMark(true);
+}
+function markSum(){ let sc=0, km=0, left=0; for (const i of MK.items) { const v = MK.v[i.id]; if (v===1) sc += i.marks; else if (v===0) { if (i.key_item) km++; } else left++; } return {sc: km?Math.min(sc,79):sc, km, left}; }
+function drawMark(open){
+  const zh = lang==='zh', p = MK.past[0], own = MK.sid===me.id;
+  const pt = i => { const was = p ? (p.done||[]).includes(i.id) : null, v = MK.v[i.id];
+    const b = (n,txt,col) => `<button class="small-btn" aria-pressed="${v===n}" style="min-height:44px;flex:1;${v===n?`background:${col};color:#fff;border-color:${col}`:''}" onclick="setMark(${i.id},${n})">${txt}</button>`;
+    return `<div class="card" style="padding:12px 14px"><div class="split" style="align-items:flex-start"><div><b>${esc(zh?i.task.zh:i.task.en)}</b>${i.key_item?`<div class="k" style="color:var(--red2);font-size:13px">⚠ ${zh?'关键：没做到就不合格':'Key: not done = not a pass'}</div>`:''}</div><b>${i.marks}</b></div>
+      ${MK.edit ? `<div style="display:flex;gap:8px;margin-top:8px">${b(1, zh?'✓ 做到':'✓ Did it','#2E7D4F')}${b(0, zh?'✗ 没做到':'✗ Did not','#B23A3A')}</div>` : ''}
+      ${was===null ? '' : `<div class="sub" style="margin-top:6px;color:${was?'var(--green)':'var(--red2)'}">${zh?'上次：':'Last time: '}${was?(zh?'✓ 做到':'✓ did it'):(zh?'✗ 没做到':'✗ did not')}</div>`}</div>`; };
+  const html = `<h3>${esc(MK.m.code)} ${esc(zh?MK.m.title_zh:MK.m.title_en)}</h3><div class="note">${own?(zh?'考核时会看这些点':'These points are checked'):esc(MK.name)} · ${zh?'合格':'Pass'} ${MK.pass}</div>
+    ${p ? `<div class="card"><b style="font-size:20px;color:${p.passed?'var(--green)':'var(--red2)'}">${p.score}</b> ${zh?(p.passed?'合格':'不合格'):(p.passed?'passed':'not passed')} · ${new Date(p.at).toLocaleDateString('en-GB')}${p.by_name?' · '+esc(p.by_name):''}${p.note?`<div class="sub">${esc(p.note)}</div>`:''}</div>` : ''}
+    ${MK.items.map(pt).join('')}
+    ${MK.edit ? `<label class="field"><span>${zh?'备注':'Note'}</span><textarea id="mkNote" rows="2" oninput="MK.note=this.value">${esc(MK.note||'')}</textarea></label><div class="count" id="mkSum"></div><button class="btn green" id="mkSave" onclick="saveMark()">${zh?'保存分数':'Save marks'}</button>` : ''}
+    <button class="btn ghost" onclick="${own?'closeSheet()':`openGrowStaff('${MK.sid}')`}">${t('back')}</button>`;
+  if (open) sheet(html); else { const el = document.querySelector('#sheetHost .sheet'), y = el.scrollTop; el.innerHTML = '<div class="grab"></div>' + html; el.scrollTop = y; }
+  if (MK.edit) { const r = markSum(); $('mkSum').innerHTML = `${zh?'分数':'Score'}：<b>${r.sc}</b> / 100${r.left?` · ${zh?`还有 ${r.left} 点没选`:`${r.left} left to mark`}`:''}${r.km?` · ⚠ ${zh?'关键点没做到，最高 79':'key point missed, stops at 79'}`:''}`; $('mkSave').disabled = r.left>0; $('mkSave').style.opacity = r.left ? .45 : 1; }
+}
+function setMark(id, n){ MK.v[id] = n; drawMark(false); }
+async function saveMark(){
+  if (MK.busy || markSum().left) return; MK.busy = true; $('mkSave').disabled = true;
+  const zh = lang==='zh', sid = MK.sid;
+  try { const {data, error} = await sb.rpc('exam_action_save', {p_staff:sid, p_paper:MK.paper, p_done:MK.items.filter(i=>MK.v[i.id]===1).map(i=>i.id), p_note:(MK.note||'').trim()||null}); if (error) throw error;
+    toast(data.passed ? (zh?`✓ ${data.score} 分，合格。达到标准就打勾。`:`✓ ${data.score}, passed. Tick the item once the standard is met.`) : (zh?`${data.score} 分，还没合格`:`${data.score}, not passed yet`), 5000);
+    await openGrowStaff(sid);
+  } catch(e){ MK.busy = false; $('mkSave').disabled = false; toast(errMsg(e), 4000); }
 }
 async function tickModule(sid, code, on){
   try {
@@ -1206,7 +1252,7 @@ async function exportExcel(){
 
 /* =================== SHEET =================== */
 function sheet(html){ $('sheetHost').innerHTML = `<div class="veil" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${html}</div></div>`;
-  history.pushState({sheet:1}, ''); }
+  if (!history.state?.sheet) history.pushState({sheet:1}, ''); }
 function closeSheet(){ if ($('sheetHost').innerHTML) { $('sheetHost').innerHTML=''; if (history.state?.sheet) history.back(); } }
 window.addEventListener('popstate', ()=>{ $('sheetHost').innerHTML=''; });
 
