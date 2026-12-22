@@ -277,7 +277,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v39';
+const APP_VERSION   = 'hr-v40';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -483,7 +483,7 @@ function enterApp(){
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   if (api.settle) api.settle();
   try { const sc = JSON.parse(localStorage.getItem('xymhr_staffcol')||'null'); if (sc) { Object.assign(staffColor, sc.c); Object.assign(staffShort, sc.s); } } catch(e){}
-  const pp = new URLSearchParams(location.search).get('p'); setPage(['mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'cal'); updateBadge(); pushPrompt();
+  const pp = new URLSearchParams(location.search).get('p'); setPage(['cal','mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'duty'); updateBadge(); pushPrompt();
   loadStaff().then(()=>{ try { localStorage.setItem('xymhr_staffcol', JSON.stringify({c:staffColor, s:staffShort})); } catch(e){} if (page==='cal') renderMonth(); });
 }
 
@@ -509,12 +509,12 @@ function setPage(p){
 }
 function drawTabs(){
   const owner = me.role==='owner', mgr = ['owner','supervisor','viewer'].includes(me.role);
-  const tabs = [['cal','📅',t('tCal')]];
+  const tabs = [['duty','📋',lang==='zh'?'岗位':'Duty'],['cal','📅',t('tCal')]];   // Duty first (Zayne 22 Dec)
   if (!owner) tabs.push(['mine','🧾',t('tMine')]);
   if (owner) tabs.push(['approve','✅',t('tAp'),pendingCount]);
   if (mgr) tabs.push(['team','👥',t('tTeam')]);
   if (me.role!=='viewer') tabs.push(['grow','🌱',t('tGrow')]);
-  tabs.push(['duty','📋',lang==='zh'?'岗位':'Duty']);
+
   if (owner) tabs.push(['set','⚙️',t('tSet')]);
   $('tabs').innerHTML = tabs.map(([k,ic,l,n])=>`<button class="${page===k?'on':''}" onclick="setPage('${k}')"><span class="ic">${ic}</span>${l}${n?`<span class="badge">${n}</span>`:''}</button>`).join('');
 }
