@@ -288,7 +288,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v42';
+const APP_VERSION   = 'hr-v43';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -898,7 +898,7 @@ function modList(sid, pc, canTick){
     return `<label class="item" style="cursor:${canTick?'pointer':'default'};margin:6px 0">
       <input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${t?'checked':''} ${canTick?'':'disabled'} onchange="tickModule('${sid}','${m.code}',this.checked)">
       <div style="flex:1"><b>${esc(m.code)}</b> ${esc(zh?m.title_zh:m.title_en)}
-        <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((m.how||'') + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${m.sign_by}`:''))}</div></div></label>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
+        <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')) + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${(b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' '))}`:''))}</div></div></label>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
 }
 async function renderGrow(){
   const zh = lang==='zh', el = $('growBody'); el.innerHTML = `<div class="note">…</div>`;
@@ -917,9 +917,8 @@ async function renderGrow(){
       ${(()=>{ const r = G.revs?.find(x=>x.staff_id===mine.id && x.period===curPeriod());
         return r ? `<div class="card" style="cursor:pointer" onclick="openReview('${mine.id}')"><div class="split"><b>📝 ${r.period} ${zh?(r.status==='done'?'考核结果':'考核：请自评'):(r.status==='done'?'review result':'review: self-score')}</b><span class="sub">›</span></div>${r.status==='done'?`<div class="sub">${r.total} ${zh?'分':'pts'} · ${zh?'级别':'grade'} ${r.grade_before}→${r.grade_after}</div>`:''}</div>` : ''; })()}
       <div class="sec">📚 ${zh?'这一级要学的':'Training for this level'}</div>${bar(d,t)}${modList(mine.id, mine.position_code, false)}`;
-    if (nx) { const [d2,t2] = progress(mine.id, nx.code);
-      h += `<div class="sec">⬆️ ${zh?'下一级：':'Next: '}${esc(zh?nx.name_zh:nx.name_en)}</div>
-        <div class="note">${zh?'这一级的课程完成 + 考核分数够，就可以申请升级。可以先学下一级的课程。':'Finish this level\'s training and score well in reviews to apply. You can start on the next level\'s modules early.'}</div>${bar(d2,t2,'#E9B949')}${modList(mine.id, nx.code, false)}`; }
+    if (nx) {   /* one level at a time: the next list opens only after promotion */
+      h += `<div class="note">🔒 ${zh?'完成这一级，才会打开下一级：':'Finish this level to open the next one: '}${esc(zh?nx.name_zh:nx.name_en)}</div>`; }
   }
   if (['owner','supervisor'].includes(me.role)) {
     h += `<div class="sec">👥 ${zh?'团队成长':'Team growth'}</div>`;
@@ -927,11 +926,11 @@ async function renderGrow(){
       const p = G.pos.find(x=>x.code===s.position_code);
       return `<div class="card" style="cursor:pointer" onclick="openGrowStaff('${s.id}')"><div class="split">
         <div><b style="font-size:16px"><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</b>
-          <div class="sub">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5${me.role==='owner'&&p?` · RM${(+p.base+(s.grade-1)*p.step).toLocaleString()}`:''}</div></div>
+          <div class="sub">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5${me.role==='owner'&&p&&+p.base?` · RM${(+p.base+(s.grade-1)*p.step).toLocaleString()}`:''}</div></div>
         <span class="sub">›</span></div>${bar(d,t)}${reviewLine(s.id)}
         <button class="small-btn" style="margin-top:8px" onclick="event.stopPropagation();openReview('${s.id}')">📝 ${zh?'考核':'Review'}</button></div>`; }).join('');
     if (me.role==='owner') h += `<div class="sec">🪜 ${zh?'职级与薪级表':'Ladder & pay bands'}</div><div class="card" style="padding:6px 10px"><table class="bal"><tr><th>${zh?'职位':'Position'}</th><th>${zh?'级别 1 – 5 (RM)':'Grade 1 – 5 (RM)'}</th><th>${zh?'考核':'Review'}</th></tr>` +
-      G.pos.map(p=>`<tr><td><b>${esc(zh?p.name_zh:p.name_en)}</b></td><td>${(+p.base).toLocaleString()} – ${(+p.base+4*p.step).toLocaleString()}</td><td>${p.eval_months}${zh?' 个月':' mo'}</td></tr>`).join('') + `</table></div>`;
+      G.pos.map(p=>`<tr><td><b>${esc(zh?p.name_zh:p.name_en)}</b></td><td>${+p.base?`${(+p.base).toLocaleString()} – ${(+p.base+4*p.step).toLocaleString()}`:'–'}</td><td>${p.eval_months}${zh?' 个月':' mo'}</td></tr>`).join('') + `</table></div>`;
   }
   if (!h) h = `<div class="empty"><div>🌱</div>${zh?'还没有设定职位':'No position set yet'}</div>`;
   el.innerHTML = h;
@@ -941,13 +940,13 @@ function openGrowStaff(sid){
   const nx = s.position_code && nextPos(s.position_code);
   sheet(`<h3><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</h3>
     ${owner ? `<div class="card">
-      <label class="field"><span>${zh?'职位':'Position'}</span><select id="gPos">${G.pos.map(p=>`<option value="${p.code}" ${p.code===s.position_code?'selected':''}>${esc(zh?p.name_zh:p.name_en)} · RM${(+p.base).toLocaleString()}–${(+p.base+4*p.step).toLocaleString()}</option>`).join('')}</select></label>
+      <label class="field"><span>${zh?'职位':'Position'}</span><select id="gPos">${G.pos.map(p=>`<option value="${p.code}" ${p.code===s.position_code?'selected':''}>${esc(zh?p.name_zh:p.name_en)}${+p.base?` · RM${(+p.base).toLocaleString()}–${(+p.base+4*p.step).toLocaleString()}`:''}</option>`).join('')}</select></label>
       <label class="field"><span>${zh?'级别 (1–5)':'Grade (1–5)'}</span><select id="gGr">${[1,2,3,4,5].map(g=>`<option ${g===s.grade?'selected':''}>${g}</option>`).join('')}</select></label>
       <label class="field"><span>${zh?'这个职位开始日期':'In this position since'}</span><input type="date" id="gSince" value="${s.position_since||''}"></label>
       <button class="btn" onclick="saveGrowStaff('${s.id}')">${t('rSave')}</button></div>`
     : `<div class="note">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5</div>`}
     <div class="sec">📚 ${esc(posName(s.position_code))}</div>${s.position_code?modList(s.id, s.position_code, true):''}
-    ${nx?`<div class="sec">⬆️ ${esc(zh?nx.name_zh:nx.name_en)}</div>${modList(s.id, nx.code, true)}`:''}
+    ${nx?`<div class="note">🔒 ${zh?'下一级（升级后才打开）：':'Next level (opens after promotion): '}${esc(zh?nx.name_zh:nx.name_en)}</div>`:''}
     <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
 }
 async function tickModule(sid, code, on){
