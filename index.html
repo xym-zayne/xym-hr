@@ -288,7 +288,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v46';
+const APP_VERSION   = 'hr-v47';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -505,13 +505,13 @@ let leaveLoad=0, rosterLoad=0, lastRequest=null;
 function enterApp(){
   leaveLoad++; rosterLoad++; lastRequest=null;
   $('leavePanel').open=false;
-  for(const id of ['myBal','myList','leaveBrief','ros','legend']) $(id).textContent='';
+  for(const id of ['myBal','myList','leaveBrief','ros','legend','apList','teamTbl','clList','phList']) $(id).textContent='';
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('hAv').textContent = initials(me);
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   if (api.settle) api.settle();
   try { const sc = JSON.parse(localStorage.getItem('xymhr_staffcol')||'null'); if (sc) { Object.assign(staffColor, sc.c); Object.assign(staffShort, sc.s); } } catch(e){}
-  const pp = new URLSearchParams(location.search).get('p'); setPage(['cal','mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'duty'); updateBadge(); pushPrompt();
+  const pp = new URLSearchParams(location.search).get('p'); setPage(['cal','mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'duty'); updateBadge(); pushPrompt(); setTimeout(warmGrow, 1200);
   loadStaff().then(()=>{ try { localStorage.setItem('xymhr_staffcol', JSON.stringify({c:staffColor, s:staffShort})); } catch(e){} if (page==='cal') renderMonth(); });
 }
 
@@ -826,11 +826,12 @@ async function doCancel(id){ if (!canRequestLeave()) return; try { await api.can
 
 /* =================== APPROVALS (owner) =================== */
 async function renderApprove(){
-  $('apList').innerHTML = '…';
+  if (!$('apList').innerHTML) $('apList').innerHTML = '…';   // keep what is on screen while refreshing
   try {
+    const balAll = allBal(); balAll.catch(()=>{});
     const list = await api.pending();
     if (!list.length) { $('apList').innerHTML = `<div class="empty"><div>✅</div>${t('none')}</div>`; return; }
-    const bal = await api.balances();
+    const bal = await balAll;
     $('apList').innerHTML = list.map(r=>{
       const who = r.staff?.nickname || r.staff?.name || '';
       const left = r.type==='LEAVE' ? sumLeave(bal.filter(b=>b.staff_id===r.staff_id))
@@ -844,17 +845,19 @@ async function renderApprove(){
         <button class="btn ghost" style="margin:0" onclick="askReject(${r.id})">${t('reject')}</button></div></div>`; }).join('');
   } catch(e){ $('apList').textContent = errMsg(e); }
 }
-async function doApprove(id){ try { await api.approve(id); toast(t('approved')+' ✓'); monthCache={}; updateBadge(); renderApprove(); renderTeam(); } catch(e){ toast(errMsg(e), 5000); } }
+let balP = null;   // one balances call shared by the approve list and the team table
+function allBal(){ if (!balP) { const p = balP = api.balances(); const end = ()=>{ if (balP===p) balP = null; }; p.then(end, end); } return balP; }
+async function doApprove(id){ try { await api.approve(id); balP = null; toast(t('approved')+' ✓'); monthCache={}; updateBadge(); renderApprove(); renderTeam(); } catch(e){ toast(errMsg(e), 5000); } }
 function askReject(id){ sheet(`<h3>${t('reject')}</h3><label class="field"><span>${t('rejectWhy')}</span><textarea id="rjN" rows="2"></textarea></label>
   <button class="btn" onclick="doReject(${id})">${t('reject')}</button><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`); }
-async function doReject(id){ try { await api.reject(id, $('rjN').value.trim()); closeSheet(); toast(t('status').rejected); monthCache={}; updateBadge(); renderApprove(); renderTeam(); } catch(e){ toast(errMsg(e)); } }
+async function doReject(id){ try { await api.reject(id, $('rjN').value.trim()); balP = null; closeSheet(); toast(t('status').rejected); monthCache={}; updateBadge(); renderApprove(); renderTeam(); } catch(e){ toast(errMsg(e)); } }
 async function viewDoc(path){ try { const u = await api.docUrl(path); sheet(`<img src="${u}" style="width:100%;border-radius:12px"><button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`); } catch(e){ toast(errMsg(e)); } }
 
 /* =================== TEAM BALANCE =================== */
 async function renderTeam(){
-  $('teamTbl').innerHTML = '<tr><td>…</td></tr>';
+  if (!$('teamTbl').innerHTML) $('teamTbl').innerHTML = '<tr><td>…</td></tr>';
   try {
-    const b = await api.balances(); const ids = [...new Set(b.map(r=>r.staff_id))];
+    const b = await allBal(); const ids = [...new Set(b.map(r=>r.staff_id))];
     $('teamTbl').innerHTML = `<tr><th>${t('who')}</th><th>${t('leaveCol')}</th><th>${t('sickCol')}</th></tr>` +
       ids.map(id=>{ const rs = b.filter(r=>r.staff_id===id); const y = parse(todayISO()).getFullYear();
         return `<tr onclick="openHistory('${id}','${esc(rs[0].who)}')" style="cursor:pointer"><td><span class="dot" style="background:${staffColor[id]||'#999'}"></span><b>${esc(rs[0].who)}</b> <span class="sub">›</span></td><td><b style="color:var(--red);font-size:17px">${num(sumLeave(rs))}</b></td><td>${num(rs.filter(r=>r.bucket==='SL'&&r.leave_year===y).reduce((a,r)=>a+Number(r.avail_days),0))}</td></tr>`; }).join('');
@@ -874,17 +877,24 @@ async function openHistory(id, name){
 }
 
 /* =================== 成长: career ladder + training =================== */
-let G = null;   // cache {pos, mods, team, tr}
+let G = null, growSeq = 0, growP = null;   // G = cache of the last load (G.u = whose), shown at once while a fresh copy loads
 const posName = c => { const p = G?.pos.find(x=>x.code===c); return p ? (lang==='zh' ? p.name_zh : p.name_en) : '–'; };
 const addMonths = (k, n) => { const d = parse(k); d.setMonth(d.getMonth()+n); return iso(d); };
 async function loadGrow(){
   const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
-  if (DEMO) return G = demoGrow();
-  G = { pos: await q(sb.from('positions').select('*').order('seq')),
-        mods: await q(sb.from('training_modules').select('*').order('sort')),
-        team: await q(sb.from('staff').select('id,code,nickname,name,role,position_code,grade,position_since,join_date,active').eq('active',true).not('role','in','(owner,viewer)').order('code')),
-        tr:   await q(sb.from('staff_training').select('*')) };
-  await loadReviews();
+  const u = me.id, n = ++growSeq; let g;
+  if (DEMO) g = {...demoGrow(), items:[], revs:[], scores:[], ex:{}};
+  else { const [pos, mods, team, tr, items, revs, scores, mine] = await Promise.all([   // all at once, not one by one
+        q(sb.from('positions').select('*').order('seq')),
+        q(sb.from('training_modules').select('*').order('sort')),
+        q(sb.from('staff').select('id,code,nickname,name,role,position_code,grade,position_since,join_date,active').eq('active',true).not('role','in','(owner,viewer)').order('code')),
+        q(sb.from('staff_training').select('*')),
+        q(sb.from('review_items').select('*').order('kind').order('sort')),
+        q(sb.from('reviews').select('*').order('period',{ascending:false})),
+        q(sb.from('review_scores').select('*')),
+        sb.rpc('exam_list', {p_staff:u}).then(r=>r.data||[]) ]);
+    g = {pos, mods, team, tr, items, revs, scores, ex:{...(G?.u===u ? G.ex : {}), [u]:mine}}; }
+  if (n === growSeq && me?.id === u) { g.u = u; G = g; }   // an older answer never replaces a newer one
   return G;
 }
 function modsFor(pc){ return G.mods.filter(m=>m.position_code===pc).sort((a,b)=>a.sort-b.sort); }
@@ -903,12 +913,23 @@ function modList(sid, pc, canTick){
       <div style="flex:1;cursor:pointer" role="button" tabindex="0" onclick="openMark('${sid}','${m.code}')"><b>${modNo(m)}</b> ${esc(zh?m.title_zh:m.title_en)}${last?` <b style="color:${last.last_passed?'var(--green)':'var(--red2)'}">${last.last_score}</b>`:''}
         <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')) + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${(b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' '))}`:''))}</div></div><span class="k">›</span></div>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
 }
-async function renderGrow(){
-  const zh = lang==='zh', el = $('growBody'); el.innerHTML = `<div class="note">…</div>`;
-  try { await loadGrow(); } catch(e){ el.textContent = errMsg(e); return; }
+function warmMarks(){ if (!DEMO && G && ['owner','supervisor'].includes(me?.role)) for (const s of G.team) loadMarks(s.id).catch(()=>{}); }
+function startGrow(){ if (!growP) { const p = growP = loadGrow(); const end = ()=>{ if (growP===p) growP = null; }; p.then(end, end); } return growP; }
+function warmGrow(){ if (me && !DEMO && G?.u !== me.id) startGrow().then(warmMarks).catch(()=>{}); }   // load ahead after login
+async function renderGrow(fresh){
+  const el = $('growBody'), u = me.id, had = G?.u === u;
+  if (fresh) growP = null;
+  if (had) paintGrow(el); else el.innerHTML = `<div class="note">…</div>`;
+  const before = had ? JSON.stringify({...G, ex:0}) + JSON.stringify(G.ex?.[u]) : '';
+  try { await startGrow(); } catch(e){ if (!had && me?.id === u) el.textContent = errMsg(e); return; }
+  if (me?.id !== u || G?.u !== u) return;
+  if (JSON.stringify({...G, ex:0}) + JSON.stringify(G.ex?.[u]) !== before) paintGrow(el);
+  warmMarks();
+}
+function paintGrow(el){
+  const zh = lang==='zh';
   let h = '';
   const mine = G.team.find(s=>s.id===me.id);
-  if (mine) await loadMarks(mine.id);
   if (mine && mine.position_code) {
     const p = G.pos.find(x=>x.code===mine.position_code), nx = nextPos(mine.position_code);
     const [d,t] = progress(mine.id, mine.position_code);
@@ -940,7 +961,7 @@ async function renderGrow(){
   el.innerHTML = h;
 }
 async function openGrowStaff(sid){
-  await loadMarks(sid);
+  if (!G.ex?.[sid]) await loadMarks(sid);
   const zh = lang==='zh', s = G.team.find(x=>x.id===sid), owner = me.role==='owner';
   const nx = s.position_code && nextPos(s.position_code);
   sheet(`<h3><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</h3>
@@ -958,15 +979,15 @@ async function openGrowStaff(sid){
 let MK = null;
 const markOf = (sid, code) => G.ex?.[sid]?.find(x=>x.kind==='action' && x.modules.includes(code) && x.tries>0);
 async function loadMarks(sid){
-  G.ex = G.ex || {}; if (DEMO) { G.ex[sid] = G.ex[sid] || []; return; }
-  const {data} = await sb.rpc('exam_list', {p_staff:sid}); G.ex[sid] = data || [];
+  const g = G; g.ex = g.ex || {}; if (DEMO) { g.ex[sid] = g.ex[sid] || []; return; }
+  const {data} = await sb.rpc('exam_list', {p_staff:sid}); if (data) { g.ex[sid] = data; if (G !== g && G?.u === g.u) G.ex[sid] = data; }
 }
 async function openMark(sid, code){
   const zh = lang==='zh', m = G.mods.find(x=>x.code===code), s = G.team.find(x=>x.id===sid), paper = G.ex?.[sid]?.find(x=>x.kind==='action' && x.modules.includes(code));
   if (!paper) { toast(zh?'还没有评分表':'No marking sheet yet'); return; }
   try {
-    const a = await sb.from('exam_action_items').select('*').eq('paper', paper.paper).order('sort'); if (a.error) throw a.error;
-    const b = await sb.rpc('exam_marks', {p_staff:sid, p_paper:paper.paper}); if (b.error) throw b.error;
+    const [a, b] = await Promise.all([sb.from('exam_action_items').select('*').eq('paper', paper.paper).order('sort'), sb.rpc('exam_marks', {p_staff:sid, p_paper:paper.paper})]);
+    if (a.error) throw a.error; if (b.error) throw b.error;
     MK = {sid, code, paper:paper.paper, pass:paper.pass, items:a.data, past:b.data||[], v:{}, name:s.nickname||s.name, m,
           edit: !viewOnly && sid!==me.id && (me.role==='owner' || (me.role==='supervisor' && !/^老板/.test(m.sign_by||'')))};
   } catch(e){ toast(errMsg(e), 4000); return; }
@@ -994,7 +1015,7 @@ async function saveMark(){
   const zh = lang==='zh', sid = MK.sid;
   try { const {data, error} = await sb.rpc('exam_action_save', {p_staff:sid, p_paper:MK.paper, p_done:MK.items.filter(i=>MK.v[i.id]===1).map(i=>i.id), p_note:(MK.note||'').trim()||null}); if (error) throw error;
     toast(data.passed ? (zh?`✓ ${data.score} 分，合格。达到标准就打勾。`:`✓ ${data.score}, passed. Tick the item once the standard is met.`) : (zh?`${data.score} 分，还没合格`:`${data.score}, not passed yet`), 5000);
-    await openGrowStaff(sid);
+    await loadMarks(sid); await openGrowStaff(sid);
   } catch(e){ MK.busy = false; $('mkSave').disabled = false; toast(errMsg(e), 4000); }
 }
 async function tickModule(sid, code, on){
@@ -1002,13 +1023,13 @@ async function tickModule(sid, code, on){
     if (DEMO) { if (on) G.tr.push({staff_id:sid, module_code:code, passed_on:todayISO()}); else G.tr = G.tr.filter(x=>!(x.staff_id===sid&&x.module_code===code)); }
     else if (on) { const {error} = await sb.from('staff_training').upsert({staff_id:sid, module_code:code, passed_on:todayISO()}); if (error) throw error; G.tr.push({staff_id:sid, module_code:code, passed_on:todayISO()}); }
     else { const {error} = await sb.from('staff_training').delete().eq('staff_id',sid).eq('module_code',code); if (error) throw error; G.tr = G.tr.filter(x=>!(x.staff_id===sid&&x.module_code===code)); }
-    toast(on ? '✓' : '–'); renderGrow();
+    toast(on ? '✓' : '–'); renderGrow(true);
   } catch(e){ toast(errMsg(e), 4000); }
 }
 async function saveGrowStaff(sid){
   const r = {position_code:$('gPos').value, grade:+$('gGr').value, position_since:$('gSince').value||null};
   try { if (!DEMO) { const {error} = await sb.from('staff').update(r).eq('id', sid); if (error) throw error; }
-        Object.assign(G.team.find(x=>x.id===sid), r); closeSheet(); toast('✓'); renderGrow(); }
+        Object.assign(G.team.find(x=>x.id===sid), r); closeSheet(); toast('✓'); renderGrow(true); }
   catch(e){ toast(errMsg(e), 4000); }
 }
 function demoGrow(){
@@ -1023,14 +1044,6 @@ function demoGrow(){
 /* =================== 季度考核 (quarterly review) =================== */
 const curPeriod = () => { const d = parse(todayISO()); return `${d.getFullYear()}-Q${Math.floor(d.getMonth()/3)+1}`; };
 const formOf = s => ['SUP','SSUP','AM','MGR','SM'].includes(s.position_code) ? 'lead' : 'crew';
-async function loadReviews(){
-  if (DEMO) { G.items = []; G.revs = []; G.scores = []; return; }
-  const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
-  G.items  = await q(sb.from('review_items').select('*').order('kind').order('sort'));
-  G.revs   = await q(sb.from('reviews').select('*').order('period',{ascending:false}));
-  const ids = G.revs.map(r=>r.id);
-  G.scores = ids.length ? await q(sb.from('review_scores').select('*').in('review_id', ids)) : [];
-}
 function reviewLine(sid){
   const zh = lang==='zh', r = G.revs?.find(x=>x.staff_id===sid && x.period===curPeriod()), last = G.revs?.find(x=>x.staff_id===sid && x.status==='done');
   let t = r ? (r.status==='done' ? `✅ ${r.period} ${zh?'考核':'review'} ${r.total} ${zh?'分':'pts'} · ${zh?'级别':'grade'} ${r.grade_before}→${r.grade_after}` : `📝 ${r.period} ${zh?'考核进行中':'review open'}`)
@@ -1096,6 +1109,7 @@ const jattr = o => esc(JSON.stringify(o));
 async function renderSet(){
   const zh = lang==='zh'; phYear ||= parse(todayISO()).getFullYear();
   $('phYears').innerHTML = [phYear-1, phYear, phYear+1].map(y=>`<button class="chip sm ${y===phYear?'on':''}" onclick="phYear=${y};renderSet()">${y}</button>`).join('');
+  const phP = api.holidays(phYear); phP.catch(()=>{});
   try {
     const cl = await api.closures();
     $('clList').innerHTML = cl.map(c=>`<div class="split" style="padding:9px 0;border-bottom:1px solid var(--line)">
@@ -1103,7 +1117,7 @@ async function renderSet(){
         <button class="small-btn" data-o="${jattr(c)}" onclick="closureSheet(JSON.parse(this.dataset.o))">✏️</button></div>`).join('') || `<div class="note">–</div>`;
   } catch(e){ $('clList').textContent = errMsg(e); }
   try {
-    const ph = await api.holidays(phYear), n = ph.filter(h=>h.counts_rl).length;
+    const ph = await phP, n = ph.filter(h=>h.counts_rl).length;
     $('phList').innerHTML = `<div class="sub" style="margin-bottom:4px">${zh?`已选 ${n} 天补假`:`${n} replacement holidays ticked`}</div>` + ph.map(h=>`<div class="split" style="padding:9px 0;border-bottom:1px solid var(--line)">
         <label style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${h.counts_rl?'checked':''} onchange="tickHoliday('${h.day}', this.checked)">
         <div><b>${esc(zh?(h.name_zh||h.name_en):h.name_en)}</b><div class="sub">${fmtDay(h.day)}</div></div></label>
@@ -1269,13 +1283,16 @@ const DEMO_DROWS = [
 async function loadDuty(){
   const q = async pr => { const {data,error} = await pr; if (error) throw error; return data||[]; };
   if (DEMO) return DU = {roles:DEMO_ROLES, rows:DEMO_DROWS, staff:[{id:'b',nickname:'Becky',duty_role:'FOH-Crew'},{id:'y',nickname:'Yee Voon',duty_role:null}], users:[{id:1,name:'厨师 (name TBC)',duty_role:'BOH-Cook',active:true}], cards:[], reads:[]};
+  const td = todayISO(), mid = String(me.id), boss = me.role==='owner', soft = p => { p.catch(()=>{}); return p; };   // start everything together
+  const todayP = api.roster(td, td).then(r=>r.find(x=>String(x.staff_id)===mid) || null).catch(()=>null);
+  const staffP = boss ? soft(q(sb.from('staff').select('id,code,nickname,name,duty_role,role,active').eq('active',true).not('role','in','(owner,viewer)').order('code'))) : null;
+  const usersP = boss ? soft(q(sb.from('sop_users').select('*').order('id'))) : null;
   const [roles, rows, cards, reads, checklists, chapters, unlocks, signs] = await Promise.all([q(sb.from('sop_roles').select('*').order('sort')), q(sb.from('sop_duty_rows').select('*').order('seq')), q(sb.from('sop_cards').select('code,role_code,seq,version,title:content->title,roles:content->roles').eq('active',true)), q(sb.from('sop_reads').select('card_code,version').eq('staff_id', String(me.id))), q(sb.from('sop_checklists').select('code,sort,title').eq('active',true).order('sort')).catch(()=>[]), q(sb.from('sop_chapters').select('code,book,sort,title,roles,cards,must_sign').eq('active',true)).catch(()=>[]), q(sb.from('sop_unlocks').select('chapter_code').eq('staff_id', String(me.id))).catch(()=>[]), q(sb.from('sop_signs').select('chapter_code').eq('staff_id', String(me.id))).catch(()=>[])]);
   DU = { roles, rows, cards, reads, checklists, chapters, unlocks:unlocks.map(x=>x.chapter_code), signs:signs.map(x=>x.chapter_code), staff:[], users:[] };
-  try { const td = todayISO(); DU.today = (await api.roster(td, td)).find(x=>String(x.staff_id)===String(me.id)) || null; } catch(e){ DU.today = null; }
   if (me.role==='owner') {
-    DU.staff = await q(sb.from('staff').select('id,code,nickname,name,duty_role,role,active').eq('active',true).not('role','in','(owner,viewer)').order('code'));
-    DU.users = await q(sb.from('sop_users').select('*').order('id'));
+    [DU.staff, DU.users] = await Promise.all([staffP, usersP]);
   }
+  DU.today = await todayP;
   try { localStorage.setItem('xymhr_du', JSON.stringify(Object.assign({u:me.id}, DU))); } catch(e){}
   return DU;
 }
