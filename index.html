@@ -277,7 +277,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v40';
+const APP_VERSION   = 'hr-v41';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -335,10 +335,20 @@ function toast(msg, ms=2600){ const h=$('toastHost'); h.innerHTML=`<div class="t
 function errMsg(e){ const m = e?.message || String(e); return /fetch|network/i.test(m) ? t('offline') : m; }
 
 /* =================== DATA LAYER =================== */
+let viewOnly = false;   // true while the view-only account (staff role 'viewer') is logged in
+function guardWrites(){
+  const deny = () => { const res = {data:null, count:0, error:{message: lang==='zh' ? '👁 只能查看，不能更改' : '👁 View only, nothing was changed'}};
+    const p = new Proxy({}, {get:(_,k)=> k==='then' ? (ok,no)=>Promise.resolve(res).then(ok,no) : ()=>p}); return p; };
+  const READ = ['calendar_items','balances','preview_days','roster_month','ping','review_total'];
+  const from = sb.from.bind(sb), rpc = sb.rpc.bind(sb);
+  sb.from = tb => { const q = from(tb); if (viewOnly) for (const m of ['insert','update','upsert','delete']) q[m] = deny; return q; };
+  sb.rpc = (n,...a) => viewOnly && !READ.includes(n) ? deny() : rpc(n,...a);
+}
 const api = DEMO ? makeDemo() : {
   async init(){
     await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
     sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {auth:{persistSession:true, autoRefreshToken:true}});
+    guardWrites();
   },
   async session(){ const {data} = await sb.auth.getSession(); return data.session; },
   async login(code, pin){
@@ -347,7 +357,9 @@ const api = DEMO ? makeDemo() : {
   },
   async logout(){ await sb.auth.signOut(); },
   async me(){ const s = await this.session(); if(!s) return null;
-    const {data, error} = await sb.from('staff').select('*').eq('user_id', s.user.id).single(); if(error) throw error; return data; },
+    const {data, error} = await sb.from('staff').select('*').eq('user_id', s.user.id).single(); if(error) throw error;
+    viewOnly = data.role==='viewer'; if (viewOnly) data.role = 'owner';   // view-only account: sees what the owner sees, every save is refused (guardWrites + database lock)
+    return data; },
   async calendar(from, to){ const {data,error} = await sb.rpc('calendar_items',{p_from:from, p_to:to}); if(error) throw error; return data; },
   async balances(staffId){ const {data,error} = await sb.rpc('balances',{p_on:todayISO(), p_staff:staffId||null}); if(error) throw error; return data; },
   async myRequests(){ return this.requestsFor(me.id); },
@@ -502,6 +514,7 @@ function setPage(p){
   page = p;
   for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow'],['pDuty','duty']]) $(id).classList.toggle('hide', k!==p);
   $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam'), set:t('tSet'), grow:t('tGrow'), duty:(lang==='zh'?'岗位':'My duty')}[p] || 'BSD';
+  if (viewOnly) $('hSub').textContent += lang==='zh' ? ' · 👁 只能查看' : ' · 👁 View only';
   $('bApply').classList.toggle('hide', ['owner','viewer'].includes(me.role) || !['cal','mine'].includes(p));
   drawTabs();
   if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow(); if (p==='duty') renderDuty();
@@ -520,7 +533,7 @@ function drawTabs(){
 }
 const initials = p => { const n = (p.nickname||p.name||'?').trim(); return /^[A-Za-z]/.test(n) ? n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase() : n.slice(0,1); };
 function openMenu(){
-  const roleTxt = {owner:lang==='zh'?'老板':'Owner',supervisor:lang==='zh'?'主管':'Supervisor',staff:lang==='zh'?'员工':'Staff',viewer:lang==='zh'?'查看':'Viewer'}[me.role]||'';
+  const roleTxt = {owner:lang==='zh'?'老板':'Owner',supervisor:lang==='zh'?'主管':'Supervisor',staff:lang==='zh'?'员工':'Staff',viewer:lang==='zh'?'查看':'Viewer'}[viewOnly?'viewer':me.role]||'';
   sheet(`<div class="profile"><button class="avatar">${esc(initials(me))}</button><div style="flex:1"><b style="font-size:17px">${esc(me.nickname||me.name)}</b><div class="sub">${esc(me.code)} · ${roleTxt}</div></div></div>
    <div class="card menu" style="padding:2px 12px">
     <a href="#" onclick="closeSheet();toggleLang();return false">🌐 ${t('lang')}</a>
@@ -1109,6 +1122,7 @@ async function pushResave(){   // this phone's notifications follow whoever is l
         if (sub) await api.savePush(sub); } catch(e){}
 }
 async function pushPrompt(){   // one friendly card on the roster page until notifications are on
+  if (viewOnly) return;
   pushResave();
   if (await pushState() !== 'off' || localStorage.getItem('pushLater') === todayISO()) return;
   const msg = me.role==='owner' ? (lang==='zh'?'有人申请请假时，手机会通知你':'Get a phone alert when someone applies for leave')
