@@ -288,7 +288,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v47';
+const APP_VERSION   = 'hr-v48';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1374,6 +1374,7 @@ Object.assign(CARD_LBL.zh,{rules:'规定',exp:'我们的要求',brk:'违反的�
 Object.assign(CARD_LBL.my,{rules:'စည်းကမ်းများ',exp:'ကျွန်ုပ်တို့ မျှော်လင့်ချက်',brk:'ချိုးဖောက်ပုံ'});
 Object.assign(CARD_LBL.bn,{rules:'নিয়ম',exp:'আমরা যা আশা করি',brk:'যা নিয়ম ভাঙে'});
 Object.assign(CARD_LBL.ta,{rules:'விதிகள்',exp:'நாங்கள் எதிர்பார்ப்பது',brk:'விதியை மீறுவது'});
+Object.entries({en:'How to cook',zh:'做法',my:'ချက်ပြုတ်နည်း',bn:'রান্নার নিয়ম',ta:'சமைக்கும் முறை'}).forEach(([l,x])=>CARD_LBL[l].cook=x);   // recipe cards: content.cook = cooking steps
 function handbookHtml(){
   const zh = lang==='zh', hb = (DU.cards||[]).filter(c=>/^HB\d/.test(c.code) && (!c.roles || ['owner','supervisor','viewer'].includes(me.role) || c.roles.includes(me.duty_role))).sort((a,b)=>a.code.localeCompare(b.code));
   if (!hb.length) return '';
@@ -1767,6 +1768,7 @@ function cardHtml(code){
   const c = DU.cards.find(x=>x.code===code); if (!c) return '';
   const cl = cardLangGet(), k = c.content, B = (o,sz) => {const [a,z]=tx2(o);return '<div class="bkText" style="font-size:'+(sz?21:17)+'px">'+esc(a)+(z?'<span class="bkEn">'+esc(z)+'</span>':'')+'</div>'};
   const H = key0 => { const key = k.kind==='rule' ? ({steps:'rules',std:'exp',bad:'brk'}[key0]||key0) : k.kind==='recipe' ? ({steps:'ing',std:'exp',bad:'brk'}[key0]||key0) : key0; return `<div class="sec" style="margin-top:14px">${CARD_LBL[cl][key]} · ${CARD_LBL.en[key]}</div>`; };
+  const list = a => a.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1">${B(s)}${s.media?`<img src="${esc(s.media)}" style="width:100%;border-radius:10px;margin-top:6px">`:''}</div></div>`).join('');
   const done = (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version);
   const row = DU.rows.find(r=>r.role_code===c.role_code && r.seq===c.seq);
   const clc = {'FOH-Supervisor:2':'CL-OPEN','FOH-Supervisor:3':'CL-WALK','FOH-Supervisor:12':'CL-WALK','FOH-Supervisor:17':'CL-CLOSE','BOH-HeadCook:4':'CL-WALK','FOH-Crew:14':'CL-CLOSE'}[c.role_code+':'+c.seq];
@@ -1775,7 +1777,8 @@ function cardHtml(code){
     <div style="font-size:19px;font-weight:800">${B(k.title,17)}</div>
     ${clBtn}<div class="sub" style="margin-top:6px">${esc(code)}${row?' · '+esc(row.time_range||''):''}${row&&row.minutes?' · '+row.minutes+' min':''} · v${c.version}</div>
     ${mediaHtml(k)}${H('why')}${B(k.why)}
-    ${H('steps')}${k.steps.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1">${B(s)}${s.media?`<img src="${esc(s.media)}" style="width:100%;border-radius:10px;margin-top:6px">`:''}</div></div>`).join('')}
+    ${H('steps')}${list(k.steps)}
+    ${k.cook?.length ? H('cook')+list(k.cook) : ''}
     ${H('std')}<div style="border-left:4px solid #2e7d32;padding-left:10px">${B(k.std)}</div>
     ${H('bad')}<div style="border-left:4px solid #c0392b;padding-left:10px">${B(k.bad)}</div>
     <button class="btn" style="width:100%;margin-top:16px;${done?'opacity:.6':''}" onclick="markRead('${code}')">${done ? CARD_LBL.en.done + (cl!=='en' ? ' · '+CARD_LBL[cl].done : '') : CARD_LBL.en.read + (cl!=='en' ? ' · '+CARD_LBL[cl].read : '')}</button>`;
