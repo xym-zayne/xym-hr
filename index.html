@@ -185,7 +185,17 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 #bkShelf{margin:12px auto 24px;max-width:540px}.bkEn{display:block;font-size:13px;line-height:1.25;font-weight:500;opacity:.88;margin-top:3px}.bkTop,.bkResume{display:flex;align-items:center;justify-content:space-between;gap:10px}.bkTop{margin:10px 0;font-size:20px}.bkPick{font:600 14px inherit;font-size:14px;width:auto;max-width:50%;background:#f6efe3;border:1px solid #e7ddca;border-radius:20px;padding:9px 12px;color:#34261e;min-height:42px}.bkResume,.bkBook{border:none;font:inherit;width:100%;cursor:pointer;color:#34261e}.bkResume{padding:8px 9px 8px 13px;border-radius:14px;background:#fae9b8;text-align:left;margin-bottom:17px}.bkDesc{min-width:0;flex:1}.bkDesc>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bkDesc b{font-size:15px}.bkRatio{font-size:12px}.bkAct{background:#b21c21;color:white;border-radius:10px;padding:7px 10px;text-align:center;font-size:14px;font-weight:700;max-width:43%}.bkAct .bkEn{font-size:11px;opacity:1}.bkGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.bkBook{display:flex;flex-direction:column;min-width:0;background:none;text-align:center;padding:0}.bkCover{width:100%;flex:1;min-height:clamp(245px,70vw,320px);display:flex;align-items:center;flex-direction:column;background:linear-gradient(130deg,#c52729,#990f19);color:#fff7e5;border-radius:5px 15px 15px 5px;padding:15px 8px 12px 14px;box-shadow:inset 5px 0 #0002,inset 8px 0 #fff2,0 3px #fffbee,0 5px #ae8d67,0 9px 13px #63370020}.bkGold{background:linear-gradient(130deg,#ffe398,#f4b536);color:#562514}.bkCover small{letter-spacing:2px;font:700 11px Arial}.bkCover strong{font-size:clamp(18px,5vw,23px);line-height:1.35;margin:12px 0 8px;overflow-wrap:anywhere;text-wrap:balance}.bkCover .bkEn{font:bold 16px/1.15 Georgia,serif;min-height:37px;opacity:1}.bkCover img{margin:auto 0 0;object-fit:contain;height:clamp(118px,34vw,168px);width:100%}.bkStats{font-size:13px;margin:14px auto 5px}.bkStats .bkEn{display:inline;margin-left:4px}.bkBook progress{width:100%;height:6px;accent-color:#28664c}.bkNav{position:sticky;bottom:0;background:var(--bg,#fffaf3);padding:10px 0 max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;margin-top:15px}.bkNav button{white-space:normal;height:auto}.bkNav .bkEn{font-size:12px}.bkChapter{background:#fffaf1;border-radius:14px;padding:14px;text-align:center;font-weight:800;font-size:22px;margin:12px 0}.bkChapter .bkEn{font:600 17px Georgia}.bkText{line-height:1.48;font-size:17px}.bkText .bkEn{font-size:15px;line-height:1.42;color:#625549}.bkBook:active,.bkResume:active{transform:translateY(2px)}
 
 </style>
-</head>
+<style>
+#leavePanel{margin:0 0 10px;background:white;border:1px solid var(--line);border-radius:14px}
+#leavePanel summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;cursor:pointer;list-style:none;font-size:14px}
+#leavePanel summary::-webkit-details-marker{display:none}
+#leavePanel summary::after{content:'⌄';color:var(--quiet);font-size:18px}
+#leavePanel[open] summary::after{transform:rotate(180deg)}
+#leaveBrief{margin-left:auto;text-align:right;font-size:12px}
+#leavePanel[open] .leaveDetails{padding:0 10px 8px;max-height:48vh;overflow:auto}
+.leaveMark{width:7px;height:7px;border-radius:50%;flex:none;background:#21824e}
+.leaveMark.pending{background:#c67400}
+</style></head>
 <body>
 <div id="demoBar" class="demo hide">DEMO – sample data, nothing is saved</div>
 
@@ -216,6 +226,14 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
   <main>
     <!-- calendar -->
     <section id="pCal">
+      <details id="leavePanel" class="hide">
+        <summary><b data-t="tMine"></b><span id="leaveBrief" aria-live="polite"></span></summary>
+        <div class="leaveDetails">
+          <div class="card hero" id="myBal"></div>
+          <div class="sec" data-t="myRequests"></div>
+          <div id="myList"></div>
+        </div>
+      </details>
       <div class="mnav">
         <div class="t" id="mTitle"></div>
         <button class="rotb" id="bRot" onclick="toggleRotate()"></button>
@@ -227,13 +245,6 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
       
       <div class="rwrap" id="cal"><table class="ros" id="ros"></table><div class="hide"><div id="wk"></div><div id="grid"></div></div></div>
       <div class="legend" id="legend"></div>
-    </section>
-
-    <!-- my leave -->
-    <section id="pMine" class="hide">
-      <div class="card hero" id="myBal"></div>
-      <div class="sec" data-t="myRequests"></div>
-      <div id="myList"></div>
     </section>
 
     <!-- approvals (owner) -->
@@ -277,7 +288,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v41';
+const APP_VERSION   = 'hr-v42';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -285,10 +296,10 @@ const DEMO = !SUPABASE_URL || new URLSearchParams(location.search).has('demo');
 let sb = null;
 const T = {
  zh:{lgBold:'粗字，排在最上面',lgLeave:'已批准',lgRest:'休息日',lgBlank:'空白 = 平常的班',tabCal:'📅 日历',tabRoster:'🗓 排班',rotate:'手机打横可以看整个月',rEdit:'点格子可以改排班。空白 = 平常的班。',rSave:'保存',rClear:'清除 (用自动)',rAuto:'自动',closed2:'店休息',tagline:'排班 · 请假 · 假期',staffId:'员工编号',pin:'密码 (6位数字)',login:'登入',today:'今天',
-  lgMine:'我的假',lgOthers:'同事请假',lgPending:'等批准',lgPH:'公共假期',lgClosed:'店休',
+  lgMine:'请假记录',lgOthers:'同事请假',lgPending:'等批准',lgPH:'公共假期',lgClosed:'店休',
   applyBtn:'＋ 请假',myRequests:'我的申请',toApprove:'等待批准',teamBal:'全员假期余额',
-  teamNote:'可用 = 截至今天已赚取、未使用的天数。点名字看每一笔请假。',menuCal:'📅 日历',menuMine:'🧾 我的假期',menuApprove:'✅ 批准请假',
-  menuTeam:'👥 全员余额',tSet:'设定',tGrow:'成长',setCl:'店休日',setClNote:'「用补假」= 那天每个员工用掉 1 天补假（例如过年）。普通店休算进每月 4 天休息。',setClAdd:'加店休日',setPh:'公共假期',setPhNote:'打勾 = 这天过了，每人得 1 天补假（每年选 11 天）。',setPhAdd:'加假期',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'我的假',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
+  teamNote:'可用 = 截至今天已赚取、未使用的天数。点名字看每一笔请假。',menuCal:'📅 日历',menuMine:'🧾 请假记录',menuApprove:'✅ 批准请假',
+  menuTeam:'👥 全员余额',tSet:'设定',tGrow:'成长',setCl:'店休日',setClNote:'「用补假」= 那天每个员工用掉 1 天补假（例如过年）。普通店休算进每月 4 天休息。',setClAdd:'加店休日',setPh:'公共假期',setPhNote:'打勾 = 这天过了，每人得 1 天补假（每年选 11 天）。',setPhAdd:'加假期',export:'下载全部资料 (Excel)',exportNote:'请假记录、余额、假期账、排班、假期、店休 · 每个月下载一次备份',tCal:'排班',tMine:'请假记录',tAp:'批准',tTeam:'全员',lang:'English',menuLogout:'退出登入',wk:['一','二','三','四','五','六','日'],
   types:{LEAVE:'年假/公假',SL:'病假',HL:'住院假',ML:'产假',PL:'陪产假',UL:'无薪假'},
   status:{pending:'等待批准',approved:'已批准',rejected:'不批准',cancelled:'已取消'},
   apply:'申请请假',type:'假期种类',from:'开始日期',to:'结束日期',halfDay:'半天',full:'全天',am:'上午',pm:'下午',
@@ -301,10 +312,10 @@ const T = {
   confirm:'确定',back:'返回',offline:'没有网络，请稍后再试',loginErr:'编号或密码不对',
   who:'员工',usedTotal:'已用',leaveCol:'年假+公假',sickCol:'病假',pastSick:'病假可以补申请过去的日期'},
  en:{lgBold:'bold, shown first',lgLeave:'approved leave',lgRest:'rest day',lgBlank:'blank = usual shift',tabCal:'📅 Calendar',tabRoster:'🗓 Roster',rotate:'Turn the phone sideways to see the whole month',rEdit:'Tap a box to change the roster. Blank = usual shift.',rSave:'Save',rClear:'Clear (use automatic)',rAuto:'automatic',closed2:'Shop closed',tagline:'Roster · Leave · Balance',staffId:'Staff ID',pin:'PIN (6 digits)',login:'Log in',today:'Today',
-  lgMine:'My leave',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
+  lgMine:'Leave history',lgOthers:'Others on leave',lgPending:'Waiting approval',lgPH:'Public holiday',lgClosed:'Shop closed',
   applyBtn:'＋ Leave',myRequests:'My requests',toApprove:'Waiting for approval',teamBal:'Team leave balance',
-  teamNote:'Available = days earned up to today and not yet used. Tap a name to see every leave.',menuCal:'📅 Calendar',menuMine:'🧾 My leave',menuApprove:'✅ Approve leave',
-  menuTeam:'👥 Team balance',tSet:'Settings',tGrow:'Growth',setCl:'Closing days',setClNote:'"Uses replacement leave" = every staff member uses 1 replacement day (e.g. CNY). Normal closing days count toward the 4 monthly rest days.',setClAdd:'Add closing day',setPh:'Public holidays',setPhNote:'Ticked = each staff member earns 1 replacement day when it passes (pick 11 a year).',setPhAdd:'Add holiday',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'My leave',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  teamNote:'Available = days earned up to today and not yet used. Tap a name to see every leave.',menuCal:'📅 Calendar',menuMine:'🧾 Leave history',menuApprove:'✅ Approve leave',
+  menuTeam:'👥 Team balance',tSet:'Settings',tGrow:'Growth',setCl:'Closing days',setClNote:'"Uses replacement leave" = every staff member uses 1 replacement day (e.g. CNY). Normal closing days count toward the 4 monthly rest days.',setClAdd:'Add closing day',setPh:'Public holidays',setPhNote:'Ticked = each staff member earns 1 replacement day when it passes (pick 11 a year).',setPhAdd:'Add holiday',export:'Download all data (Excel)',exportNote:'Leave records, balances, ledger, roster, holidays, closures · download a backup once a month',tCal:'Roster',tMine:'Leave history',tAp:'Approve',tTeam:'Team',lang:'中文',menuLogout:'Log out',wk:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   types:{LEAVE:'Annual / replacement',SL:'Sick',HL:'Hospitalisation',ML:'Maternity',PL:'Paternity',UL:'Unpaid'},
   status:{pending:'Waiting',approved:'Approved',rejected:'Rejected',cancelled:'Cancelled'},
   apply:'Apply for leave',type:'Type of leave',from:'From',to:'To',halfDay:'Half day',full:'Full day',am:'Morning',pm:'Afternoon',
@@ -489,7 +500,12 @@ $('bLogin').onclick = async ()=>{
 $('inPin').addEventListener('keydown', e=>{ if(e.key==='Enter') $('bLogin').click(); });
 
 async function loadStaff(){ try { for (const x of await api.staffList()) { staffColor[x.id] = x.color; staffShort[x.id] = x.short || x.nickname; } } catch(e){} }
+const canRequestLeave = () => ['staff','supervisor'].includes(me?.role);
+let leaveLoad=0, rosterLoad=0, lastRequest=null;
 function enterApp(){
+  leaveLoad++; rosterLoad++; lastRequest=null;
+  $('leavePanel').open=false;
+  for(const id of ['myBal','myList','leaveBrief','ros','legend']) $(id).textContent='';
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('hAv').textContent = initials(me);
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
@@ -511,19 +527,24 @@ function toggleLang(){ lang = lang==='zh' ? 'en' : 'zh'; localStorage.setItem('x
 
 /* =================== PAGES & MENU =================== */
 function setPage(p){
+  const historyLink = p==='mine';
+  if (historyLink) p='cal';
+  const leaveVisible = p==='cal' && canRequestLeave();
+  $('leavePanel').classList.toggle('hide', !leaveVisible);
+  if (!leaveVisible || historyLink) $('leavePanel').open = leaveVisible && historyLink;
   page = p;
-  for (const [id,k] of [['pCal','cal'],['pMine','mine'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow'],['pDuty','duty']]) $(id).classList.toggle('hide', k!==p);
-  $('hSub').textContent = {cal:'BSD', mine:t('tMine'), approve:t('tAp'), team:t('tTeam'), set:t('tSet'), grow:t('tGrow'), duty:(lang==='zh'?'岗位':'My duty')}[p] || 'BSD';
+  for (const [id,k] of [['pCal','cal'],['pApprove','approve'],['pTeam','team'],['pSet','set'],['pGrow','grow'],['pDuty','duty']]) $(id).classList.toggle('hide', k!==p);
+  $('hSub').textContent = {cal:'BSD', approve:t('tAp'), team:t('tTeam'), set:t('tSet'), grow:t('tGrow'), duty:(lang==='zh'?'岗位':'My duty')}[p] || 'BSD';
   if (viewOnly) $('hSub').textContent += lang==='zh' ? ' · 👁 只能查看' : ' · 👁 View only';
-  $('bApply').classList.toggle('hide', ['owner','viewer'].includes(me.role) || !['cal','mine'].includes(p));
+  $('bApply').classList.toggle('hide', !leaveVisible);
   drawTabs();
-  if (p==='cal') renderMonth(); if (p==='mine') renderMine(); if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow(); if (p==='duty') renderDuty();
+  if (p==='cal') { renderMonth(); if(leaveVisible) renderMine(); } if (p==='approve') renderApprove(); if (p==='team') renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow(); if (p==='duty') renderDuty();
   window.scrollTo(0,0);
 }
 function drawTabs(){
   const owner = me.role==='owner', mgr = ['owner','supervisor','viewer'].includes(me.role);
   const tabs = [['duty','📋',lang==='zh'?'岗位':'Duty'],['cal','📅',t('tCal')]];   // Duty first (Zayne 22 Dec)
-  if (!owner) tabs.push(['mine','🧾',t('tMine')]);
+
   if (owner) tabs.push(['approve','✅',t('tAp'),pendingCount]);
   if (mgr) tabs.push(['team','👥',t('tTeam')]);
   if (me.role!=='viewer') tabs.push(['grow','🌱',t('tGrow')]);
@@ -569,6 +590,7 @@ function moveMonth(n){ const L = limits(); const m = new Date(viewMonth.getFullY
 function goToday(){ const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderMonth(); }
 
 async function renderMonth(){
+  const current=++rosterLoad;
   const {first,start,end} = monthBounds(viewMonth); const L = limits();
   $('mTitle').innerHTML = lang==='zh' ? `${first.getMonth()+1}月<small>${first.getFullYear()} 年 · 排班表</small>` : `${first.toLocaleDateString('en-GB',{month:'long'})}<small>${first.getFullYear()} · Roster</small>`;
   $('bPrev').disabled = viewMonth <= L.min; $('bNext').disabled = viewMonth >= L.max;
@@ -576,6 +598,7 @@ async function renderMonth(){
   if (monthCache[key]) { rosterCache = monthCache[key]; drawRoster(); }
   try {
     const [ros, cal] = await Promise.all([api.roster(iso(start), iso(end)), api.calendar(iso(start), iso(end))]);
+    if(current!==rosterLoad) return;
     monthCache[key] = {ros, cal, start, end, first};
     if (iso(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)) === key) { rosterCache = monthCache[key]; drawRoster(); }
   } catch(e){ toast(errMsg(e)); }
@@ -651,13 +674,20 @@ function drawRoster(){
   const {ros, cal, start, end, first} = rosterCache; const byD = {}, today = todayISO();
   for (const r of ros) if (r.text) (byD[r.day] ||= []).push(r);
   const clm = {}; for (const x of cal) if (x.kind==='closure') clm[x.day] = lang==='zh'?(x.label_zh||x.label):x.label; const cl = new Set(Object.keys(clm)); const ph = {}; for (const x of cal) if (x.kind==='holiday') ph[x.day] = lang==='zh'?(x.label_zh||x.label):x.label;
+  const personal = new Map();
+  if(canRequestLeave()) for(const x of cal) {
+    if(x.kind==='leave' && (x.mine===true || String(x.staff_id)===String(me.id)) && ['pending','approved'].includes(x.status))
+      personal.set(x.day,x.status);
+  }
   const order = ['YV','WX','B']; const wk = compact() ? (lang==='zh'?['一','二','三','四','五','六','日']:['M','T','W','T','F','S','S']) : lang==='zh' ? ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'] : t('wk');
   let h = `<colgroup>${'<col>'.repeat(7)}</colgroup><tr>${wk.map((w,i)=>`<th class="${i>4?'we':''}">${w}</th>`).join('')}</tr>`;
   for (let w = new Date(start); w <= end; w.setDate(w.getDate()+7)) {
     let tr = '<tr>';
     for (let i=0;i<7;i++){ const d = new Date(w); d.setDate(w.getDate()+i); const k = iso(d), out = d.getMonth()!==first.getMonth();
       const cls = [out?'out':'', ph[k]?'ph':'', k===today?'today':'', cl.has(k)?'cl':''].join(' ');
-      const head = `<div class="dh"><span class="dn">${d.getDate()}</span>${ph[k]?`<span class="phl">${esc(ph[k])}</span>`:''}</div>`;
+      const status=personal.get(k);
+      const marker=status ? '<i class="leaveMark '+status+'" role="img" aria-label="'+t('status')[status]+'"></i>' : '';
+      const head = `<div class="dh"><span class="dn">${d.getDate()}</span>${marker}${ph[k]?`<span class="phl">${esc(ph[k])}</span>`:''}</div>`;
       let body;
       if (cl.has(k)) body = `<div class="clt">${esc(/^(店休|Shop closed)$/.test(clm[k]||'')?t('closed2'):(clm[k]||t('closed2')))}</div>`;
       else body = (byD[k]||[]).sort((a,b)=>(isOff(b)-isOff(a)) || (order.indexOf(a.short)-order.indexOf(b.short))).map(rosLine).join('');
@@ -665,6 +695,7 @@ function drawRoster(){
     h += tr + '</tr>';
   }
   $('ros').innerHTML = h; drawLegend();
+  for(const st of new Set(personal.values())) $('legend').innerHTML += '<span><i class="leaveMark '+st+'"></i>'+(lang==='zh'?'请假':'Leave · ')+t('status')[st]+'</span>';
 }
 const ROS_PRESETS = ['休息','请假','Jinjang','10am-7pm','10am-8:30pm','11am-10pm','12pm-10pm','1pm-10pm','10:30am-2:30pm, 6pm-10pm','10:30am-3pm, 6pm-10pm','10am-3pm, 6pm-10pm','10am-3pm, 5pm-10pm','6pm-10pm'];
 // One-tap day patterns (who is off -> how the others cover), by short name
@@ -735,40 +766,62 @@ async function apPreview(){
   try { const n = await api.preview(s, e, ap.half); $('apCount').innerHTML = `${t('counts')} <b>${num(n)}</b> ${t('days')}`; $('apGo').disabled = !(n>0); }
   catch(err){ $('apCount').textContent = errMsg(err); }
 }
-async function apSubmit(){
+async function apSubmit(){ if (!canRequestLeave() || ap.saving || $('apGo').disabled) return;
+  const account=me;
   const s=$('apS').value, e=$('apE').value;
   if (['SL','HL'].includes(ap.type) && !ap.file) { toast(t('mc')); return; }
-  $('apGo').disabled = true;
+  ap.saving=true; $('apGo').disabled = true;
   try {
     let doc_path = null; if (ap.file) doc_path = await api.upload(ap.file);
+    if (account!==me) return;
     const newId = await api.apply({type:ap.type, start_date:s, end_date:e, half:ap.half, reason:$('apR').value.trim()||null, doc_path});
+    if (account!==me) return;
     if (newId && api.notify) api.notify('new', newId);
-    closeSheet(); toast(t('submitted')); monthCache={}; renderMonth();
-  } catch(err){ toast(errMsg(err), 4000); $('apGo').disabled = false; }
+    closeSheet(); toast(t('submitted')); monthCache={}; lastRequest=newId;
+    const date=parse(s), month=new Date(date.getFullYear(),date.getMonth(),1), range=limits();
+    if(month>=range.min && month<=range.max) viewMonth=month;
+    $('leavePanel').open=false;
+    setPage('cal');
+  } catch(err){ if(account===me){ ap.saving=false; toast(errMsg(err), 4000); if($('apGo')) $('apGo').disabled=false; } }
 }
 function sumLeave(rows){ return rows.filter(r=>['CF','RL','AL'].includes(r.bucket)).reduce((a,r)=>a+Number(r.avail_days),0); }
 
 /* =================== MY LEAVE =================== */
 async function renderMine(){
-  $('myBal').innerHTML = '…'; $('myList').innerHTML = '';
+  if(!canRequestLeave())return;
+  const seq=++leaveLoad, account=me;
+  const valid=()=>seq===leaveLoad && account===me;
+  const brief=$('leaveBrief');
+  brief.textContent='…';
+  $('myBal').textContent='…'; $('myList').textContent='';
+  const balances=(async()=>{
   try {
-    const b = await api.balances(me.id); const y = parse(todayISO()).getFullYear();
+    const b = await api.balances(account.id); if(!valid())return; const y = parse(todayISO()).getFullYear();
     const g = (bk,yr) => b.filter(r=>r.bucket===bk && r.leave_year===yr).reduce((a,r)=>a+Number(r.avail_days),0);
     const last = g('CF',y-1)+g('RL',y-1)+g('AL',y-1);
     const tile = (v,l) => `<div class="tile"><b>${num(v)}</b><span>${l}</span></div>`;
     $('myBal').innerHTML = `<div class="sub">${t('leaveAvail')}</div><div class="big">${num(sumLeave(b))} <span style="font-size:16px;font-weight:600">${t('days')}</span></div>
       <div class="tiles">${last>0?tile(last,t('fromLast')):''}${g('CF',y)>0?tile(g('CF',y),t('cf')):''}${tile(g('RL',y),t('rl'))}${tile(g('AL',y),t('al'))}${tile(g('SL',y),t('sickLeft'))}</div>`;
-  } catch(e){ $('myBal').textContent = errMsg(e); }
+  } catch(e){ if(valid()) $('myBal').textContent = errMsg(e); }
+  })();
   try {
-    const list = await api.myRequests();
+    const list = await api.myRequests(); if(!valid())return;
+    list.sort((a,b)=>Number(b.id===lastRequest)-Number(a.id===lastRequest) ||
+      Number(b.status==='pending')-Number(a.status==='pending') || Number(b.id)-Number(a.id));
+    const first=list[0];
+    const shortDate=d=>Number(d.slice(8))+'/'+Number(d.slice(5,7))+(d.slice(0,4)!==todayISO().slice(0,4)?'/'+d.slice(2,4):'');
+    brief.innerHTML=first ? shortDate(first.start_date)+(first.end_date===first.start_date?'':'–'+shortDate(first.end_date))+' <span class="st '+first.status+'">'+
+      esc(t('status')[first.status]||first.status)+'</span>' :
+      (lang==='zh'?'查看假期余额':'View balance');
     $('myList').innerHTML = list.map(r=>`<div class="card req ${r.status}"><div class="split"><b>${t('types')[r.type]}</b><span class="st ${r.status}">${t('status')[r.status]}</span></div>
       <div>${fmtRange(r.start_date,r.end_date)}${r.half?` · ${r.half==='AM'?t('am'):t('pm')}`:''} · <b>${num(r.days)}</b> ${t('days')}</div>
       ${r.decision_note?`<div class="sub">${esc(r.decision_note)}</div>`:''}
       ${r.status==='pending'?`<button class="small-btn" style="margin-top:8px" onclick="doCancel(${r.id})">${t('cancel')}</button>`:''}</div>`).join('')
       || `<div class="empty"><div>🌴</div>${lang==='zh'?'还没有申请':'No requests yet'}</div>`;
-  } catch(e){ $('myList').textContent = errMsg(e); }
+  } catch(e){ if(valid()){ brief.textContent=lang==='zh'?'重新加载':'Retry'; $('myList').innerHTML='<button class="small-btn" onclick="renderMine()">'+esc(brief.textContent)+'</button>'; } }
+  await balances;
 }
-async function doCancel(id){ try { await api.cancel(id); toast(t('cancelled')); monthCache={}; renderMine(); } catch(e){ toast(errMsg(e)); } }
+async function doCancel(id){ if (!canRequestLeave()) return; try { await api.cancel(id); toast(t('cancelled')); monthCache={}; lastRequest=null; renderMine(); renderMonth(); } catch(e){ toast(errMsg(e)); } }
 
 /* =================== APPROVALS (owner) =================== */
 async function renderApprove(){
@@ -1748,7 +1801,7 @@ function makeDemo(){
     async pendingCount(){ return reqs.filter(r=>r.status==='pending').length; },
     async preview(s,e,h){ if(h) return .5; let n=0; for(let d=parse(s); d<=parse(e); d.setDate(d.getDate()+1)) { const k=iso(d); if(!closures.includes(k)&&!ph[k]) n++; } return n; },
     async upload(){ return 'demo.jpg'; }, async docUrl(){ return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#eee"/><text x="150" y="105" text-anchor="middle" font-size="20">MC photo</text></svg>'); },
-    async apply(r){ reqs.push({...r,id:nid++,staff_id:who.id,days:await this.preview(r.start_date,r.end_date,r.half),status:'pending'}); },
+    async apply(r){ reqs.push({...r,id:nid++,staff_id:who.id,days:await this.preview(r.start_date,r.end_date,r.half),status:'pending'}); return nid-1; },
     async staffList(){ return [{id:'y',short:'YV',color:'#2E7D32'},{id:'w',short:'WX',color:'#C62828'},{id:'b',short:'B',color:'#1E5AA8'}]; },
     async roster(from,to){ const out=[]; const sh={b:'B',y:'YV',w:'WX'};
       for (let d=parse(from); d<=parse(to); d.setDate(d.getDate()+1)) { const k=iso(d);
