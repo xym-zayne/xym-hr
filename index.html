@@ -388,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v63';
+const APP_VERSION   = 'hr-v64';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -2511,8 +2511,14 @@ async function toggleUnlock(code){
 }
 const cardLangGet=()=>[bkGet('xymhr_lang_'+me.id),me.card_lang,bkGet('xymhr_cardlang')].find(x=>['zh','my','bn','ta'].includes(x))||'zh';
 // Temporary illustrations follow the five HB1-04 v3 steps. Published photos take priority.
+function hygieneHair(step,B){
+  const front={zh:'前厅 · 长发要在头顶扎成整齐的丸子头，无需戴发网。',en:'FOH · Tie long hair in a neat high bun. No hairnet required.',my:'ဆိုင်ရှေ့ · ဆံပင်ရှည်လျှင် ဦးခေါင်းထိပ်တွင် သပ်သပ်ရပ်ရပ် ထုံးပါ။ ဆံပင်ပိုက် စွပ်ရန် မလိုပါ။',bn:'সামনের কর্মী · লম্বা চুল মাথার ওপরে পরিপাটি করে খোঁপা বাঁধুন। হেয়ারনেট লাগবে না।',ta:'முன்பகுதி · நீண்ட முடியைத் தலையின் உச்சியில் நேர்த்தியாகக் கொண்டை போடவும். முடி வலை தேவையில்லை.'};
+  const back={zh:'后厨 · 所有头发都要包好，发型不限。',en:'BOH · Cover every strand of hair. Any hairstyle is fine.',my:'မီးဖိုချောင် · ဆံပင်အားလုံးကို ဖုံးအုပ်ပါ။ မည်သည့်ဆံပင်ပုံစံမဆို ရပါသည်။',bn:'রান্নাঘর · সব চুল পুরোপুরি ঢেকে রাখুন। যেকোনোভাবে চুল বাঁধতে পারেন।',ta:'சமையலறை · முடி முழுவதையும் மூடவும். எந்தச் சிகை அலங்காரமும் ஏற்றது.'};
+  const example=(rule,i)=>step.photo || step.media ? '' : hygieneExample(rule,i);
+  return B(front)+example(front,5)+'<div style="margin-top:12px">'+B(back)+example(back,1)+'</div>'+mediaHtml(step,true);
+}
 function hygieneExample(step,i){
-  const name = ['uniform','hair','nails','jewellery','washing'][i];
+  const name = ['uniform','hair','nails','jewellery','washing','foh'][i];
   if(!name || step.photo || step.media) return '';
   const label = tx2({zh:'示意图 · 点击放大',en:'Illustration · Tap to enlarge',my:'သရုပ်ဖော်ပုံ · ချဲ့ကြည့်ရန် နှိပ်ပါ',bn:'উদাহরণ ছবি · বড় করতে চাপুন',ta:'விளக்கப்படம் · பெரிதாக்கத் தட்டவும்'})[0];
   const caption = [...new Set(tx2(step).filter(Boolean))].join(' · ');
@@ -2537,7 +2543,8 @@ function cardHtml(code){
   const c = DU.cards.find(x=>x.code===code); if (!c) return '';
   const cl = cardLangGet(), k = c.content, B = (o,sz) => {const [a,z]=tx2(o);return '<div class="bkText" style="font-size:'+(sz?21:17)+'px">'+esc(a)+(z?'<span class="bkEn">'+esc(z)+'</span>':'')+'</div>'};
   const H = key0 => { const key = k.kind==='rule' ? ({steps:'rules',std:'exp',bad:'brk'}[key0]||key0) : k.kind==='recipe' ? ({steps:'ing',std:'exp',bad:'brk'}[key0]||key0) : key0; return `<div class="sec" style="margin-top:14px">${CARD_LBL[cl][key]} · ${CARD_LBL.en[key]}</div>`; };
-  const list = a => a.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1;min-width:0">${B(s)}${mediaHtml(s,true)}${code==='HB1-04' && Number(c.version)===3 && a===k.steps ? hygieneExample(s,i) : ''}</div></div>`).join('');
+  const isHygiene = code==='HB1-04' && Number(c.version)===3;
+  const list = a => a.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1;min-width:0">${isHygiene && a===k.steps && i===1 ? hygieneHair(s,B) : B(s)+mediaHtml(s,true)+(isHygiene && a===k.steps ? hygieneExample(s,i) : '')}</div></div>`).join('');
   const done = (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version);
   const row = DU.rows.find(r=>r.role_code===c.role_code && r.seq===c.seq);
   const clc = {'FOH-Supervisor:2':'CL-OPEN','FOH-Supervisor:3':'CL-WALK','FOH-Supervisor:12':'CL-WALK','FOH-Supervisor:17':'CL-CLOSE','BOH-HeadCook:4':'CL-WALK','FOH-Crew:14':'CL-CLOSE'}[c.role_code+':'+c.seq];
