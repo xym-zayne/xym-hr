@@ -1,9 +1,28 @@
 // XYM HR – fast start: the app shell opens straight from the phone (cache first) and refreshes quietly in the background.
 // Data (Supabase) always goes to the network. Each release bumps CACHE so the new shell is downloaded fresh.
-const CACHE = 'xym-hr-v64';
+const CACHE = 'xym-hr-v65';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, {cache:'reload'})).then(r => r.ok && c.put(u, r)).catch(()=>{})))).catch(()=>{})); self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
+// Install the complete, matching HTML before taking over existing tabs.
+const VERSION = CACHE.slice(4);
+self.addEventListener('install', e => e.waitUntil((async()=>{
+  const res = await fetch('./index.html?release='+VERSION, {cache:'no-store'});
+  if (!res.ok || (await res.clone().text()).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1] !== VERSION)
+    throw Error('HR release not ready');
+  const cache = await caches.open(CACHE);
+  await Promise.all([cache.put('./',res.clone()),cache.put('./index.html',res)]);
+  await Promise.all(SHELL.slice(2).map(async path=>{
+    try { const r=await fetch(path,{cache:'reload'}); if(r.ok) await cache.put(path,r); } catch (_) {}
+  }));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async()=>{
+  await self.clients.claim();
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k=>/^xym-hr-v\d+$/.test(k) && k!==CACHE).map(k=>caches.delete(k)));
+})()));
+self.addEventListener('message', e=>{
+  if (e.data==='hr-version') e.source?.postMessage({type:'hr-version',version:VERSION});
+});
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
   if (req.method !== 'GET') return;
@@ -12,6 +31,10 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin) return;      // Supabase calls go straight to the network
+  if (req.mode==='navigate' && [new URL('./',self.registration.scope).pathname,new URL('index.html',self.registration.scope).pathname].includes(u.pathname)) {
+    e.respondWith(caches.open(CACHE).then(c=>c.match('./index.html')).then(hit=>hit || fetch(req)));
+    return;
+  }
   if (u.search) return;                          // update check (index.html?u=...) always hits the network
   e.respondWith(caches.match(req).then(hit => {
     const net = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; }).catch(() => hit || caches.match('./index.html'));

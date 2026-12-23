@@ -388,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v64';
+const APP_VERSION   = 'hr-v65';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -558,25 +558,70 @@ addEventListener('resize', onResize); addEventListener('orientationchange', ()=>
 document.addEventListener('fullscreenchange', ()=>{ if (!document.fullscreenElement && rotState==='lock') { rotState=null; setTimeout(onResize,200); } });
 
 /* =================== AUTO UPDATE =================== */
-// When a new version is uploaded to GitHub, the app notices by itself (on open/return and every 15 min)
-async function checkUpdate(){
-  if (DEMO || !navigator.onLine || $('sheetHost').innerHTML) return;
-  try {
-    const html = await (await fetch('index.html?u=' + Date.now(), {cache:'no-store'})).text();
-    const v = (html.match(/APP_VERSION\s*=\s*'([^']+)'/)||[])[1];
-    if (v && v !== APP_VERSION && !$('updBar')) {
-      const el = document.createElement('div'); el.id = 'updBar'; el.className = 'banner';
-      el.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 60px);z-index:30;margin:0;box-shadow:var(--shadow)';
-      el.innerHTML = `<span>⬆️</span><span style="flex:1">${lang==='zh'?'有新版本 '+v+' – 按这里更新':'New version '+v+' – tap to update'}</span><span class="go">›</span>`;
-      el.onclick = async () => { try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch(e){} location.reload(); };
-      document.body.appendChild(el);
-    }
-  } catch(e){}
+// Only switch to a newer, installed release. Wait for a quiet screen.
+let updateReady = 0, updateRetry = 0, updateWrites = 0, updateChecking = false;
+let updateIdle = 0, updateLeaving = false;
+const releaseNumber = v => Number(/^hr-v(\d+)$/.exec(v)?.[1] || 0);
+function applyUpdate(){
+  clearTimeout(updateRetry);
+  if (!updateReady || updateLeaving || document.hidden || !navigator.onLine) return;
+  if (Date.now() < updateIdle || updateWrites || $('sheetHost').firstChild || $('cardPage') ||
+      document.querySelector('dialog[open]') || $('bLogin').disabled ||
+      (!me && ($('inPin').value || $('inCode').value !== (localStorage.getItem('xymhr_code') || 'XYM'))) ||
+      (page==='grow' && $('gPos')) ||
+      document.activeElement?.matches('input,textarea,select,[contenteditable=true]')) {
+    updateRetry = setTimeout(applyUpdate, 2500);
+    return;
+  }
+  const url = new URL(location.href);
+  if (me) url.searchParams.set('p', page);
+  url.searchParams.set('release', updateReady);
+  updateLeaving = true;
+  location.replace(url.href);
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
-setInterval(checkUpdate, 15*60*1000);
-setTimeout(checkUpdate, 5000);
-
+function offerUpdate(v){
+  const n = releaseNumber(v);
+  if (n <= releaseNumber(APP_VERSION) || n <= updateReady) return;
+  updateReady = n;
+  applyUpdate();
+}
+async function checkUpdate(){
+  if (DEMO || document.hidden || !navigator.onLine || updateChecking || updateLeaving) return;
+  if (updateReady) return applyUpdate();
+  updateChecking = true;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      reg.active?.postMessage('hr-version');
+      await reg.update();
+    } else {
+      const res = await fetch('index.html?u='+Date.now(), {cache:'no-store'});
+      if (res.ok) offerUpdate((await res.text()).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1]);
+    }
+  } catch (_) { /* Keep the current app offline. */ }
+  finally { updateChecking = false; }
+}
+if (!DEMO) {
+  // Remove the one-time cache buster after the new document has loaded.
+  const url = new URL(location.href);
+  if (url.searchParams.has('release')) {
+    url.searchParams.delete('release');
+    history.replaceState(history.state, '', url.href);
+  }
+  for (const event of ['pointerdown','keydown','input','scroll']) {
+    document.addEventListener(event, ()=>{ updateIdle = Date.now()+8000; }, {capture:true,passive:true});
+  }
+  const worker = navigator.serviceWorker;
+  worker?.addEventListener('message', e=>{
+    if (e.source === worker.controller && e.data?.type==='hr-version') offerUpdate(e.data.version);
+  });
+  worker?.addEventListener('controllerchange', ()=>worker.controller?.postMessage('hr-version'));
+  document.addEventListener('visibilitychange', checkUpdate);
+  window.addEventListener('online', checkUpdate);
+  window.addEventListener('pageshow', e=>{ if(e.persisted){ updateLeaving=false; checkUpdate(); } });
+  setInterval(checkUpdate, 5*60*1000);
+  setTimeout(checkUpdate, 3000);
+}
 /* =================== START =================== */
 (async function start(){
   layout(); applyLang();
@@ -584,7 +629,7 @@ setTimeout(checkUpdate, 5000);
   try { await api.init(); } catch(e){ toast(errMsg(e)); }
   try { me = await api.me(); } catch(e){ me = null; $('loginErr').textContent=errMsg(e); }
   if (me) enterApp(); else showLogin();
-  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && me) refresh(true); });
 })();
 
@@ -928,7 +973,7 @@ async function apSubmit(){ if (!canRequestLeave() || ap.saving || $('apGo').disa
   const account=me;
   const s=$('apS').value, e=$('apE').value;
   if (['SL','HL'].includes(ap.type) && !ap.file) { toast(t('mc')); return; }
-  ap.saving=true; $('apGo').disabled = true;
+  updateWrites++; ap.saving=true; $('apGo').disabled = true;
   try {
     let doc_path = null; if (ap.file) doc_path = await api.upload(ap.file);
     if (account!==me) return;
@@ -940,7 +985,7 @@ async function apSubmit(){ if (!canRequestLeave() || ap.saving || $('apGo').disa
     if(month>=range.min && month<=range.max) viewMonth=month;
     $('leavePanel').open=false;
     setPage('cal');
-  } catch(err){ if(account===me){ ap.saving=false; toast(errMsg(err), 4000); if($('apGo')) $('apGo').disabled=false; } }
+  } catch(err){ if(account===me){ ap.saving=false; toast(errMsg(err), 4000); if($('apGo')) $('apGo').disabled=false; } } finally { updateWrites--; }
 }
 function sumLeave(rows){ return rows.filter(r=>['CF','RL','AL'].includes(r.bucket)).reduce((a,r)=>a+Number(r.avail_days),0); }
 
@@ -2299,7 +2344,7 @@ function hbSelect(input){
  send.onclick=async()=>{
   if(!hbSubmitAllowed()||session!==tabSession||!box.isConnected)return;
   const lock=v=>box.querySelectorAll('button,input').forEach(b=>b.disabled=v);
-  lock(true);msg.textContent=t('正在上传，请保持页面开启…','Uploading. Keep this page open…');
+  updateWrites++;lock(true);msg.textContent=t('正在上传，请保持页面开启…','Uploading. Keep this page open…');
   try{
    if(await hbLocked(topic)){hbClosed(box);return;}
    const body=image?await shrink(file):file;
@@ -2309,7 +2354,7 @@ function hbSelect(input){
    if(error){if(await hbLocked(topic)){hbClosed(box);return;}throw error;}
    preview.replaceChildren();msg.textContent=t('已私下提交给老板。','Sent privately to the owner.');
   }catch(e){msg.textContent=t('上传失败。请检查网络或改用 JPG / MP4 重试。','Upload failed. Check your connection or try JPG / MP4.');}
-  finally{lock(false);}
+  finally{updateWrites--;lock(false);}
  };
 }
 async function hbInbox(offset=0){
