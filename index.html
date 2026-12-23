@@ -388,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v60';
+const APP_VERSION   = 'hr-v61';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1128,6 +1128,9 @@ function paintGrow(el){
     if (me.role==='owner') h += `<div class="sec">🪜 ${zh?'职级与薪级表':'Ladder & pay bands'}</div><div class="card" style="padding:6px 10px"><table class="bal"><tr><th>${zh?'职位':'Position'}</th><th>${zh?'薪级 1 – 5 (RM)':'Grade 1 – 5 (RM)'}</th><th>${zh?'考核':'Review'}</th></tr>` +
       G.pos.map(p=>`<tr><td><b>${esc(zh?p.name_zh:p.name_en)}</b></td><td>${+p.base?`${(+p.base).toLocaleString()} – ${(+p.base+4*p.step).toLocaleString()}`:'–'}</td><td>${p.eval_months}${zh?' 个月':' mo'}</td></tr>`).join('') + `</table></div>`;
   }
+  if (me.role==='owner') { const ms = Object.values(G.ex||{}).find(a=>a?.some(x=>x.kind==='mc')) || [];
+    const l = ms.filter(x=>x.kind==='mc').sort((a,b)=>(mcPos(a)?.seq||0)-(mcPos(b)?.seq||0));
+    if (l.length) h += `<div class="sec">👁 ${zh?'全部笔试题目（只有老板看得到）':'All exam questions (owner only)'}</div>` + l.map(x=>`<div class="card" style="padding:12px 14px;margin:6px 0;cursor:pointer" role="button" tabindex="0" onclick="examView('${x.paper}')"><div class="split"><span><b>${esc(zh?x.title.zh:x.title.en)}</b><div class="sub">${esc(posName(mcPos(x)?.code))} · ${zh?'合格':'pass'} ${x.pass}</div></span><span>›</span></div></div>`).join(''); }
   if (!h) h = `<div class="empty"><div>🌱</div>${zh?'还没有设定职位':'No position set yet'}</div>`;
   el.innerHTML = h;
 }
@@ -1212,7 +1215,26 @@ function mcCards(sid, pc, mine){
   return list.map(x=>{
     const btn = mine ? (x.live ? `<button class="btn green" style="margin-top:10px" onclick="examStart('${x.paper}')">${x.live==='started'?(zh?'继续考试':'Continue the exam'):(zh?'开始考试':'Start the exam')}</button>` : '')
       : can ? (x.live ? `<div class="sub" style="margin-top:6px">⏳ ${x.live==='started'?(zh?'正在考':'Taking it now'):(zh?'已开，等他用自己的手机考':'Open. They can start on their own phone')}</div><button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examCancel('${sid}','${x.paper}','${x.live}',this)">✕ ${zh?'取消这次考试':'Cancel this exam'}</button>` : `<button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examOpen('${sid}','${x.paper}',this)">${zh?(x.tries?'再开一次':'开考'):(x.tries?'Open again':'Open the exam')}</button>`) : '';
-    return `<div class="card"><div class="split"><b>${esc(zh?x.title.zh:x.title.en)}</b><span class="sub">${esc(posName(mcPos(x)?.code))}</span></div><div class="sub">${mcLast(x)} · ${zh?'合格':'Pass'} ${x.pass}</div>${btn}</div>`; }).join('');
+    return `<div class="card"><div class="split"><b>${esc(zh?x.title.zh:x.title.en)}</b><span class="sub">${esc(posName(mcPos(x)?.code))}</span></div><div class="sub">${mcLast(x)} · ${zh?'合格':'Pass'} ${x.pass}</div>${btn}${me.role==='owner'?` <button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examView('${x.paper}')">👁 ${zh?'看题目':'See questions'}</button>`:''}</div>`; }).join('');
+}
+/* ---- owner only: read every question of an exam, with the answer and the page it comes from ---- */
+let XV = null;
+async function examView(paper){
+  if (me.role!=='owner') return;
+  const zh = lang==='zh';
+  try { const [a, b] = await Promise.all([sb.from('exam_papers').select('*').eq('code', paper).single(), sb.from('exam_questions').select('*').eq('paper', paper).eq('active', true).order('sort')]);
+    if (a.error) throw a.error; if (b.error) throw b.error; XV = {p:a.data, qs:b.data}; if (DU && !DU.cards) DU.cards = [];
+    closeSheet(); setTimeout(()=>{ guideScroll = null; RD = null; clPage(); examViewPaint(); }, 60);
+  } catch(e){ toast(errMsg(e), 4000); }
+}
+function examViewPaint(){
+  const zh = lang==='zh', p = $('cardPage'); if (!p || !XV) return;
+  const T = o => { const [a,b] = tx2(o); return `${esc(a)}${b&&b!==a?`<div class="sub" style="font-weight:400">${esc(b)}</div>`:''}`; };
+  p.innerHTML = pageShell('closeCard()', esc(zh?XV.p.title.zh:XV.p.title.en)); p.scrollTop = 0;
+  $('cardBody').innerHTML = `<div class="note">${zh?`共 ${XV.qs.length} 题，每次考抽 ${Math.min(XV.p.draw,XV.qs.length)} 题，合格 ${XV.p.pass}。考试时题目和答案的顺序会打乱。`:`${XV.qs.length} questions, ${Math.min(XV.p.draw,XV.qs.length)} per try, pass ${XV.p.pass}. Questions and answers are shuffled in the exam.`}</div><div style="margin:10px 0">${bkPicker('examViewPaint()')}</div>` +
+    XV.qs.map((q,i)=>`<div class="card" style="padding:12px 14px"><div style="font-weight:700;font-size:16px">${i+1}. ${T(q.q)}</div>
+      ${q.opts.map((o,j)=>`<div style="display:flex;gap:8px;margin-top:8px;padding:7px 9px;border-radius:9px;${j?'':'background:#E6F3EA;font-weight:700'}"><span style="flex:none;width:18px;color:#2e7d32">${j?'':'✓'}</span><span>${T(o)}</span></div>`).join('')}
+      ${DU?.cards?.some(c=>c.code===q.src)?`<button class="small-btn" style="margin-top:10px;min-height:40px" onclick="openCard('${esc(q.src)}')">📖 ${zh?'来自':'From'} ${esc(q.src)} ›</button>`:`<div class="sub" style="margin-top:8px">📖 ${esc(q.src)}</div>`}</div>`).join('');
 }
 async function examOpen(sid, paper, b){
   const zh = lang==='zh'; if (b) b.disabled = true;
