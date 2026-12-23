@@ -184,6 +184,20 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 .empty div{font-size:36px;margin-bottom:6px}
 #bkShelf{margin:12px auto 24px;max-width:540px}.bkEn{display:block;font-size:13px;line-height:1.25;font-weight:500;opacity:.88;margin-top:3px}.bkTop,.bkResume{display:flex;align-items:center;justify-content:space-between;gap:10px}.bkTop{margin:10px 0;font-size:20px}.bkPick{font:600 14px inherit;font-size:14px;width:auto;max-width:50%;background:#f6efe3;border:1px solid #e7ddca;border-radius:20px;padding:9px 12px;color:#34261e;min-height:42px}.bkResume,.bkBook{border:none;font:inherit;width:100%;cursor:pointer;color:#34261e}.bkResume{padding:8px 9px 8px 13px;border-radius:14px;background:#fae9b8;text-align:left;margin-bottom:17px}.bkDesc{min-width:0;flex:1}.bkDesc>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bkDesc b{font-size:15px}.bkRatio{font-size:12px}.bkAct{background:#b21c21;color:white;border-radius:10px;padding:7px 10px;text-align:center;font-size:14px;font-weight:700;max-width:43%}.bkAct .bkEn{font-size:11px;opacity:1}.bkGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.bkBook{display:flex;flex-direction:column;min-width:0;background:none;text-align:center;padding:0}.bkCover{width:100%;flex:1;min-height:clamp(245px,70vw,320px);display:flex;align-items:center;flex-direction:column;background:linear-gradient(130deg,#c52729,#990f19);color:#fff7e5;border-radius:5px 15px 15px 5px;padding:15px 8px 12px 14px;box-shadow:inset 5px 0 #0002,inset 8px 0 #fff2,0 3px #fffbee,0 5px #ae8d67,0 9px 13px #63370020}.bkGold{background:linear-gradient(130deg,#ffe398,#f4b536);color:#562514}.bkCover small{letter-spacing:2px;font:700 11px Arial}.bkCover strong{font-size:clamp(18px,5vw,23px);line-height:1.35;margin:12px 0 8px;overflow-wrap:anywhere;text-wrap:balance}.bkCover .bkEn{font:bold 16px/1.15 Georgia,serif;min-height:37px;opacity:1}.bkCover img{margin:auto 0 0;object-fit:contain;height:clamp(118px,34vw,168px);width:100%}.bkStats{font-size:13px;margin:14px auto 5px}.bkStats .bkEn{display:inline;margin-left:4px}.bkBook progress{width:100%;height:6px;accent-color:#28664c}.bkNav{position:sticky;bottom:0;background:var(--bg,#fffaf3);padding:10px 0 max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;margin-top:15px}.bkNav button{white-space:normal;height:auto}.bkNav .bkEn{font-size:12px}.bkChapter{background:#fffaf1;border-radius:14px;padding:14px;text-align:center;font-weight:800;font-size:22px;margin:12px 0}.bkChapter .bkEn{font:600 17px Georgia}.bkText{line-height:1.48;font-size:17px}.bkText .bkEn{font-size:15px;line-height:1.42;color:#625549}.bkBook:active,.bkResume:active{transform:translateY(2px)}
 
+.bookSearch{display:block;width:100%;margin:12px 0;padding:12px 14px;border:1px solid var(--line2);background:white;border-radius:12px;font-size:16px}
+.bookSection{padding:0;margin:8px 0;overflow:hidden}
+.bookSection summary{list-style:none;cursor:pointer;padding:13px}
+.bookSection summary::-webkit-details-marker{display:none}
+.bookSection summary:after{content:'⌄';color:#8E2424;font-size:18px}
+.bookSection[open] summary{background:#fff6e6}
+.bookSection[open] summary:after{transform:rotate(180deg)}
+.bookEntry{display:flex;align-items:center;gap:12px;text-align:left;width:100%;min-height:50px;padding:12px 14px;background:white;border:0;border-top:1px solid #eee7dd;color:#2A211D;line-height:1.35;font-weight:600}
+.bookEntry[hidden],.bookSection[hidden]{display:none}
+.bookEntry>span:first-of-type{flex:1;overflow-wrap:anywhere}
+.bookEntry small,.bookEntry>span:last-child{color:#8E2424;font-weight:700}
+.bookEntry small{font-size:12px;max-width:28%;overflow-wrap:anywhere}
+.bookEntry:active,.bookEntry:focus-visible{background:#fff6e6}
+.bookEntry .bkEn{color:#6b6055}
 </style>
 <style>
 #leavePanel{margin:0 0 10px;background:white;border:1px solid var(--line);border-radius:14px}
@@ -374,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v57';
+const APP_VERSION   = 'hr-v58';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -2092,7 +2106,7 @@ function bkRemember(c,i){
  }else bkPut(bkKey(),JSON.stringify({ch:c.code,card:c.cards[Math.min(i,c.cards.length-1)]}));
  refreshShelf();
 }
-function bkJump(j,i){
+function bkJump(j,i){ bookIndexState=null;
  const c=DU.chapters[j];if(!c||chState(c)!=='open')return;
  BK=c.book;clPage();openChapter(c.code,i);
 }
@@ -2153,8 +2167,8 @@ function booksHtml(){
  return '<div id="bkShelf"><div class="bkTop"><strong>'+bkText('shelf')+'</strong>'+bkPicker('')+'</div><div class="bkStage" aria-live="polite" onkeydown="if(event.key===\'ArrowLeft\'||event.key===\'ArrowRight\'){event.preventDefault();turnBook(event.key===\'ArrowRight\'?1:-1)}">'+arrow(-1,lang==='zh'?'上一本':'Previous book')+shelf.join('')+arrow(1,lang==='zh'?'下一本':'Next book')+'</div>'+dots+cp+'</div>';
 }
 
-const pageShell = (back, title) => `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px"><button onclick="${back}" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0;white-space:nowrap">‹ ${lang==='zh'?'返回':'Back'}</button><span style="font-size:13px;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${title}</span></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"></div>`;
-function openBook(id){ guideScroll=null;boardOpen.clear(); RD = null; BK = id; clPage(); paintBook(); }
+const pageShell = (back, title) => `<div style="position:sticky;top:0;z-index:1;background:#2A211D;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px"><button onclick="${back}" style="background:none;border:0;color:#fff;font-size:16px;font-weight:700;padding:0;white-space:nowrap">‹ ${back==='bookBack()'?secText('目录','Contents'):secText('返回','Back')}</button><span style="font-size:13px;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${title}</span></div><div id="cardBody" style="padding:14px 14px 48px;max-width:560px;margin:0 auto"></div>`;
+function openBook(id){ bookIndexState=null; guideScroll=null;boardOpen.clear(); RD = null; BK = id; clPage(); paintBook(); }
 const hbStore=()=>sb.storage.from('hr-handbook-inbox');
 function hbSubmitAllowed(){
  return !DEMO&&!viewOnly&&me?.active&&['owner','staff','supervisor'].includes(me.role);
@@ -2299,6 +2313,52 @@ async function hbInbox(offset=0){
   }
  }catch(e){if(current())b.textContent=t('读取失败，请重新打开。','Could not load the inbox. Reopen to retry.');}
 }
+let bookIndexState=null;
+function bookPageRows(c){
+ const chapter=DU.chapters.indexOf(c);
+ return c.cards.map((code,i)=>{
+  const item=DU.cards.find(x=>x.code===code), title=item?.title||item?.content?.title;
+  const [a,en]=tx2(title), name=a||en||code;
+  const keywords=[code,...Object.values(title||{}),...Object.values(c.title||{})].join(' ');
+  return '<button type="button" class="bookEntry" data-keywords="'+esc(keywords)+'" onclick="bookSelect('+chapter+','+i+')"><small>'+esc(c.book==='recipe'?code:String(i+1).padStart(2,'0'))+'</small><span>'+esc(name)+(en&&en!==name?'<span class="bkEn">'+esc(en)+'</span>':'')+'</span><span aria-hidden="true">'+(me.role!=='owner'&&isRead(code)?'✓':'›')+'</span></button>';
+ }).join('');
+}
+function bookFilter(){
+ const q=$('bookSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ let matches=0;
+ for(const group of $('bookGroups').querySelectorAll('.bookSection')){
+  const rows=group.querySelectorAll('.bookEntry');
+  let count=0;
+  for(const row of rows){
+   const text=row.dataset.keywords.toLowerCase();
+   row.hidden=!q.every(word=>text.includes(word));
+   if(!row.hidden)count++;
+  }
+  group.hidden=!!q.length&&!count;
+  if(group.tagName==='DETAILS'){
+   if(q.length&&group.dataset.wasOpen===undefined)group.dataset.wasOpen=String(group.open);
+   if(q.length)group.open=count>0;
+   else if(group.dataset.wasOpen!==undefined){group.open=group.dataset.wasOpen==='true';delete group.dataset.wasOpen;}
+  }
+  matches+=count;
+ }
+ for(const el of $('bookGroups').querySelectorAll('.sec'))el.hidden=!!q.length;
+ $('bookEmpty').hidden=!q.length||matches>0;
+}
+function bookSelect(j,i){
+ const c=DU.chapters[j];if(!c||c.book!==BK||chState(c)!=='open'||(!c.cards[i]&&!(i===c.cards.length&&c.must_sign&&c.cards.every(isRead))))return;
+ bookIndexState={book:BK,query:$('bookSearch').value,scroll:$('cardPage').scrollTop,open:Array.from($('bookGroups').querySelectorAll('details[open]'),el=>el.dataset.chapter)};
+ openChapter(c.code,i);
+}
+function bookBack(){
+ const saved=bookIndexState,code=RD?.ch;
+ RD=null;bookIndexState=null;paintBook();
+ const groups=$('bookGroups');if(!groups)return;
+ for(const el of groups.querySelectorAll('details'))el.open=saved?.book===BK?saved.open.includes(el.dataset.chapter):el.dataset.chapter===code;
+ if(saved?.book===BK){
+  $('bookSearch').value=saved.query;bookFilter();$('cardPage').scrollTop=saved.scroll;
+ }else groups.querySelector('details[open]')?.scrollIntoView({block:'center'});
+}
 function paintBook(){
   const b = BOOKS.find(x=>x.id===BK), p = $('cardPage'), zh = lang==='zh', own = me.role==='owner'; if (!b || !p) return;
   const [a,o] = tx2(BK==='sop'?bkWords.book:bkWords.recipe), cl = cardLangGet();
@@ -2306,16 +2366,25 @@ function paintBook(){
   const chs = (DU.chapters||[]).filter(c=>c.book===BK && chState(c)!=='hidden').sort((x,y)=>x.sort-y.sort);
   let h=bkPicker('paintBook()')+'<div class="bkChapter">'+bkText(BK==='sop'?'book':'recipe')+'</div>';
   if(BK==='sop'&&canReviewAccounts())h+='<button class="btn ghost" onclick="hbInbox()">'+secText('待审核素材','Private submissions')+'</button>';
+  const hint=BK==='recipe'?secText('搜索菜品、饮料或编号','Search dishes, drinks or codes'):secText('搜索手册主题','Search handbook topics');
+  h+='<input type="search" id="bookSearch" class="bookSearch" placeholder="'+hint+'" aria-label="'+hint+'" oninput="bookFilter()">';
   if(BK==='sop')h+=guideHtml();
+  h+='<div id="bookGroups"><p id="bookEmpty" class="note" hidden>'+secText('没有找到相关内容','No matching pages')+'</p>';
   let grp = null;
   for (const c of chs) {
     const g = chGroup(c); if (g!==grp) { grp = g; if (g) h += `<div class="sec" style="margin-top:16px">${esc(g)}</div>`; }
     const st = chState(c), n = c.cards.length, r = c.cards.filter(isRead).length, signed = (DU.signs||[]).includes(c.code), [ta,to] = tx2(c.title);
     const right = st!=='open' ? '<span style="font-size:18px">🔒</span>' : (c.must_sign && !own ? (signed ? '<span style="color:#2e7d32;font-weight:700">✓ '+bkText('signed')+' ›</span>' : `<span style="color:#c0392b;font-size:12px;font-weight:700">${zh?'要签名':'Sign'}</span>`) : (n && r===n ? '<span style="color:#2e7d32;font-weight:700">✓</span>' : `<span class="sub">${r}/${n}</span>`));
-    h += `<div ${st==='open'?`onclick="openChapter('${c.code}',0)" style="cursor:pointer"`:''}><div class="card" style="padding:11px 12px;margin:6px 0;${st!=='open'?'opacity:.5':''}"><div class="split" style="gap:8px"><span><b style="font-size:15px">${esc(ta)}</b>${to?`<div class="sub">${esc(to)}</div>`:''}</span>${right}</div>
+    if(st==='open'&&n){
+      const count=own?n: r+' / '+n;
+      const signLink=c.must_sign&&!own&&!signed&&r===n?'<button class="btn" onclick="bookSelect('+DU.chapters.indexOf(c)+','+n+')">'+bkText('sign')+'</button>':'';
+      h+='<details class="card bookSection" data-chapter="'+esc(c.code)+'"><summary class="split" style="gap:10px"><span style="flex:1"><b>'+esc(ta)+'</b>'+(to&&to!==ta?'<div class="sub">'+esc(to)+'</div>':'')+'</span><span class="sub">'+count+'</span>'+(c.must_sign&&!own?right:'')+'</summary>'+bookPageRows(c)+signLink+'</details>';
+      continue;
+    }
+    h += `<div class="bookSection" ${st==='open'?`onclick="openChapter('${c.code}',0)" style="cursor:pointer"`:''}><div class="card" style="padding:11px 12px;margin:6px 0;${st!=='open'?'opacity:.5':''}"><div class="split" style="gap:8px"><span><b style="font-size:15px">${esc(ta)}</b>${to?`<div class="sub">${esc(to)}</div>`:''}</span>${right}</div>
       ${st==='needsign'?`<div class="sub" style="color:#c0392b;margin-top:2px">${bkText('first')}</div>`:''}${st==='locked'?`<div class="sub" style="margin-top:2px">${bkText('locked')}</div>`:''}</div></div>`;
   }
-  $('cardBody').innerHTML = h;
+  $('cardBody').innerHTML = h+'</div>';
 }
 function mediaHtml(k, step=false){
   const own = !step && me.role==='owner', yt = u => (/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/.exec(u||'')||[])[1];
@@ -2339,16 +2408,21 @@ function openChapter(code,i){
 async function rdShow(){
   const c = (DU.chapters||[]).find(x=>x.code===RD.ch), p = $('cardPage'); if (!c || !p) return;
   const n = c.cards.length, zh = lang==='zh', own = me.role==='owner'; RD.i = Math.max(0, Math.min(RD.i, n)); const i = RD.i, [ta] = tx2(c.title);
-  p.innerHTML = pageShell('RD=null;paintBook()', `${esc(ta)} · ${Math.min(i+1,n)}/${n}`); p.scrollTop = 0;
-  const b = $('cardBody'), bar = `<div style="display:flex;gap:3px;margin-bottom:12px">${c.cards.map((x,j)=>`<div style="flex:1;height:4px;border-radius:2px;background:${j<=i?'#8E2424':'#e7e1d6'}"></div>`).join('')}</div>`;
+  p.innerHTML = pageShell('bookBack()', `${esc(ta)} · ${Math.min(i+1,n)}/${n}`); p.scrollTop = 0;
+  const b = $('cardBody'), bar = `<div style="display:flex;gap:3px;margin-bottom:12px">${c.cards.map((x,j)=>`<div style="flex:1;height:4px;border-radius:2px;background:${j===i||(!own&&isRead(x))?'#8E2424':'#e7e1d6'}"></div>`).join('')}</div>`;
   if (i===n) {
+    const missing=c.cards.findIndex(code=>!isRead(code));
+    if(!own&&missing>=0){
+      b.innerHTML=bar+'<div class="card" data-unread><p>'+secText('本章还有未读页面。','Some pages in this chapter are unread.')+'</p><button class="btn" onclick="RD.i='+missing+';rdShow()">'+secText('前往首个未读页面','Go to first unread page')+'</button><button class="btn ghost" onclick="bookBack()">'+secText('返回目录','Back to contents')+'</button></div>';
+      return;
+    }
     bkRemember(c,i);
     const signed = (DU.signs||[]).includes(c.code);
     b.innerHTML = bar + `<div style="text-align:center;padding:28px 6px"><div style="font-size:46px">${c.must_sign?'✍️':'🎉'}</div><div style="font-size:19px;font-weight:800;margin-top:8px">${esc(ta)}</div>`
       + (c.must_sign && !own ? (signed ? `<div class="note" style="margin-top:10px;color:#2e7d32">${bkText('signed')}</div>`
           : `<div style="margin:12px 0 16px;font-size:15px">${bkText('accept')}</div><button class="btn" style="width:100%" onclick="rdSign()">✍️ ${bkText('sign')}</button>`)
         : `<div class="note" style="margin-top:10px">${bkText('done')}</div>`)
-      + `<div style="display:flex;gap:10px;margin-top:18px"><button class="btn" style="flex:1;background:#fff;color:#2A211D;border:1px solid #d9d0c2" onclick="rdGo(-1)">‹ ${bkText('prev')}</button><button class="btn" style="flex:1" onclick="RD=null;paintBook()">${bkText('ch')}</button></div></div>`;
+      + `<div style="display:flex;gap:10px;margin-top:18px"><button class="btn" style="flex:1;background:#fff;color:#2A211D;border:1px solid #d9d0c2" onclick="rdGo(-1)">‹ ${bkText('prev')}</button><button class="btn" style="flex:1" onclick="bookBack()">${bkText('ch')}</button></div></div>`;
     return;
   }
   b.innerHTML = bar + '<div class="note">…</div>';
@@ -2359,11 +2433,11 @@ async function rdShow(){
   b.innerHTML = bar + cardHtml(code) + (c.book==='sop'?hbSubmitHtml(code):'') + `<div class="bkNav"><button class="btn" style="flex:1;background:#fff;color:#2A211D;border:1px solid #d9d0c2;${i===0?'visibility:hidden':''}" onclick="rdGo(-1)">‹ ${bkText('prev')}</button><button class="btn" style="flex:1" onclick="rdGo(1)">${bkText(i===n-1?'finish':'next')} ›</button></div>`;
   hbCheckPage(b.querySelector('[data-topic]'));
   b.querySelectorAll('button[onclick^="markRead"]').forEach(x=>x.remove());
-  if (!own) markRead(code, true);
+  if (!own) { const reader=RD; markRead(code,true).then(()=>{if(RD===reader&&RD.i===n&&isRead(code)&&$('cardBody')?.querySelector('[data-unread]'))rdShow();}); }
 }
 function rdGo(d){ if (!RD) return; RD.i += d; rdShow(); }
 async function rdSign(){
-  const ch = RD && RD.ch; if (!ch) return;
+  const ch = RD && RD.ch, c=DU.chapters.find(x=>x.code===ch); if(!c||chState(c)!=='open'||!c.must_sign||!c.cards.every(isRead))return;
   try { if (!DEMO) await qq(sb.from('sop_signs').insert({staff_id:String(me.id), chapter_code:ch})); (DU.signs ||= []).push(ch); toast(lang==='zh'?'已签名 ✓':'Signed ✓',1200); rdShow(); } catch(e){ toast(errMsg(e)); }
 }
 document.addEventListener('touchstart', e => { rdX = (RD && e.target.closest && e.target.closest('#cardPage') && !e.target.closest('iframe,video,input,textarea')) ? e.touches[0].clientX : null; }, {passive:true});
