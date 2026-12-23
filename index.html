@@ -374,7 +374,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v56';
+const APP_VERSION   = 'hr-v57';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1188,7 +1188,7 @@ function mcCards(sid, pc, mine){
   const can = !mine && !viewOnly && sid!==me.id;
   return `<div class="sec">📝 ${zh?'考试':'Exams'}</div>` + list.map(x=>{
     const btn = mine ? (x.live ? `<button class="btn green" style="margin-top:10px" onclick="examStart('${x.paper}')">${x.live==='started'?(zh?'继续考试':'Continue the exam'):(zh?'开始考试':'Start the exam')}</button>` : '')
-      : can ? (x.live ? `<div class="sub" style="margin-top:6px">⏳ ${x.live==='started'?(zh?'正在考':'Taking it now'):(zh?'已开，等他用自己的手机考':'Open. They can start on their own phone')}</div>` : `<button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examOpen('${sid}','${x.paper}',this)">${zh?(x.tries?'再开一次':'开考'):(x.tries?'Open again':'Open the exam')}</button>`) : '';
+      : can ? (x.live ? `<div class="sub" style="margin-top:6px">⏳ ${x.live==='started'?(zh?'正在考':'Taking it now'):(zh?'已开，等他用自己的手机考':'Open. They can start on their own phone')}</div><button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examCancel('${sid}','${x.paper}','${x.live}',this)">✕ ${zh?'取消这次考试':'Cancel this exam'}</button>` : `<button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examOpen('${sid}','${x.paper}',this)">${zh?(x.tries?'再开一次':'开考'):(x.tries?'Open again':'Open the exam')}</button>`) : '';
     return `<div class="card"><b>${esc(zh?x.title.zh:x.title.en)}</b><div class="sub">${mcLast(x)} · ${zh?'合格':'Pass'} ${x.pass}</div>${btn}</div>`; }).join('');
 }
 async function examOpen(sid, paper, b){
@@ -1196,6 +1196,13 @@ async function examOpen(sid, paper, b){
   try { const {error} = await sb.rpc('exam_open', {p_staff:sid, p_paper:paper}); if (error) throw error;
     await loadMarks(sid); await openGrowStaff(sid); toast(zh?'✓ 已开考。他可以在自己手机的「成长」开始':'✓ Open. They can start it in Growth on their own phone', 4000);
   } catch(e){ if (b) b.disabled = false; toast(errMsg(e), 4000); }
+}
+async function examCancel(sid, paper, live, b){
+  const zh = lang==='zh'; if (live==='started' && !confirm(zh?'他已经开始考了。取消后，这次的答案会没有。确定取消？':'They have already started. Their answers for this try will be lost. Cancel it?')) return;
+  b.disabled = true;
+  try { const {error} = await sb.rpc('exam_cancel', {p_staff:sid, p_paper:paper}); if (error) throw error;
+    await loadMarks(sid); await openGrowStaff(sid); toast(zh?'✓ 已取消':'✓ Cancelled');
+  } catch(e){ b.disabled = false; toast(errMsg(e), 4000); }
 }
 const xmKey = () => 'xymhr_exam_'+me.id+'_'+XM.id;
 async function examStart(paper){
