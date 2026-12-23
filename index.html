@@ -308,6 +308,7 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
     <button class="avatar" id="hAv" onclick="openMenu()" aria-label="menu"></button>
   </header>
   <main>
+    <button id="accessAlert" class="btn ghost" style="display:none" onclick="reviewAccounts()"></button>
     <!-- calendar -->
     <section id="pCal">
       <details id="leavePanel" class="hide">
@@ -341,6 +342,7 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
     <section id="pGrow" class="hide"><div id="growBody"></div></section>
     <section id="pDuty" class="hide"><div id="dutyBody"></div></section>
     <section id="pSet" class="hide">
+      <button hidden id="accountReview" style="display:none" class="btn ghost" onclick="reviewAccounts()"></button>
       <div class="sec" style="margin-top:4px">🔒 <span data-t="setCl"></span></div>
       <div class="note" data-t="setClNote"></div>
       <div class="card" id="clList"></div>
@@ -372,7 +374,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v52';
+const APP_VERSION   = 'hr-v53';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -434,7 +436,7 @@ let viewOnly = false;   // true while the view-only account (staff role 'viewer'
 function guardWrites(){
   const deny = () => { const res = {data:null, count:0, error:{message: lang==='zh' ? '👁 只能查看，不能更改' : '👁 View only, nothing was changed'}};
     const p = new Proxy({}, {get:(_,k)=> k==='then' ? (ok,no)=>Promise.resolve(res).then(ok,no) : ()=>p}); return p; };
-  const READ = ['calendar_items','balances','preview_days','roster_month','ping','review_total','exam_list','exam_marks'];
+  const READ = ['hrm_browser','calendar_items','balances','preview_days','roster_month','ping','review_total','exam_list','exam_marks'];
   const from = sb.from.bind(sb), rpc = sb.rpc.bind(sb);
   sb.from = tb => { const q = from(tb); if (viewOnly) for (const m of ['insert','update','upsert','delete']) q[m] = deny; return q; };
   sb.rpc = (n,...a) => viewOnly && !READ.includes(n) ? deny() : rpc(n,...a);
@@ -453,6 +455,8 @@ const api = DEMO ? makeDemo() : {
   async logout(){ await sb.auth.signOut(); },
   async me(){ const s = await this.session(); if(!s) return null;
     const {data, error} = await sb.from('staff').select('*').eq('user_id', s.user.id).single(); if(error) throw error;
+    if(!data.active)throw Error(secText('员工档案已停用','Inactive staff record'));
+    if(data.role==='owner')await verifyOwnerSession();
     viewOnly = data.role==='viewer'; if (viewOnly) data.role = 'owner';   // view-only account: sees what the owner sees, every save is refused (guardWrites + database lock)
     return data; },
   async calendar(from, to){ const {data,error} = await sb.rpc('calendar_items',{p_from:from, p_to:to}); if(error) throw error; return data; },
@@ -564,7 +568,7 @@ setTimeout(checkUpdate, 5000);
   layout(); applyLang();
   if (DEMO) $('demoBar').classList.remove('hide');
   try { await api.init(); } catch(e){ toast(errMsg(e)); }
-  try { me = await api.me(); } catch(e){ me = null; }
+  try { me = await api.me(); } catch(e){ me = null; $('loginErr').textContent=errMsg(e); }
   if (me) enterApp(); else showLogin();
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(()=>{});
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && me) refresh(true); });
@@ -590,6 +594,9 @@ let leaveLoad=0, rosterLoad=0, lastRequest=null;
 const tabLoads=new Map();
 let tabSession=0, approvalSeq=0, teamSeq=0, settingsSeq=0;
 function resetTabSession(){
+  $('accessAlert').style.display='none';
+  $('accountReview').style.display='none';
+  if($('accountRows')) $('sheetHost').innerHTML='';
   ++tabSession; tabLoads.clear(); ++approvalSeq; ++teamSeq; ++settingsSeq;
   ++leaveLoad; ++rosterLoad; ++dutyEpoch; ++growSeq;
   balP=null; growP=null; G=null; DU=null; phYear=null;
@@ -628,6 +635,7 @@ function prepareTabs(){
 }
 function enterApp(){
   resetTabSession();
+  registerBrowser();
   DU=null; dutyView=null;shelfBook='sop';shelfIgnore=0;shelfDrag=null; guideScroll=null;boardOpen.clear(); dutyEpoch++; $('dutyBody').innerHTML="";
   lastRequest=null;
   $('leavePanel').open=false;
@@ -1243,7 +1251,123 @@ async function finishRev(rid, sid){
 let phYear = null;
 const fmtDay = k => { const d = parse(k); return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} · ${(lang==='zh'?['日','一','二','三','四','五','六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[d.getDay()]}`; };
 const jattr = o => esc(JSON.stringify(o));
+function canReviewAccounts(){
+  return !DEMO && me?.role==='owner' && !viewOnly && me.active===true;
+}
+const secText=(zh,en)=>lang==='zh'?zh:en;
+const seenKey=()=> 'hrm-reviewed-'+me.id;
+function accessTime(at){
+  return at?new Date(at).toLocaleString(lang==='zh'?'zh-CN':'en-GB',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}):'—';
+}
+function newBrowsers(data){
+  const seen=Number(localStorage.getItem(seenKey())||0);
+  return data.flatMap(r=>(r.history||[]).filter(h=>h.fresh&&Date.parse(h.at)>seen));
+}
+async function accessRows(){
+  const {data,error}=await sb.rpc('hrm_access');
+  if(error||!Array.isArray(data))throw Error();
+  return data;
+}
+let accessEpoch=0;
+async function checkBrowsers(){
+  if(!canReviewAccounts()||document.hidden)return;
+  const session=tabSession,epoch=++accessEpoch;
+  try{
+    const data=await accessRows();
+    if(session!==tabSession||epoch!==accessEpoch||!canReviewAccounts())return;
+    const count=newBrowsers(data).length, el=$('accessAlert');
+    el.textContent=secText('新浏览器登录 · 查看','New browser sign-ins · Review')+' ('+count+')';
+    el.style.display=count?'':'none';
+  }catch(e){if(session===tabSession&&epoch===accessEpoch&&canReviewAccounts()){
+    $('accessAlert').textContent=secText('无法检查登录记录 · 重试','Login check unavailable · Retry');
+    $('accessAlert').style.display='';
+  }}
+}
+async function registerBrowser(){
+  if(DEMO)return;
+  const session=tabSession;
+  try{
+    const key='xym-hr-browser',tag=localStorage.getItem(key)||crypto.randomUUID();
+    localStorage.setItem(key,tag);
+    await sb.rpc('hrm_browser',{p_tag:tag});
+  }catch(e){}
+  if(session===tabSession)checkBrowsers();
+}
+setInterval(checkBrowsers,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBrowsers()});
+async function reviewAccounts(){
+  if(!canReviewAccounts())return;
+  const session=tabSession,tr=secText;
+  sheet('<h3>'+tr('HRM 账号与登录记录','HRM accounts & sign-ins')+'</h3><div id="accountRows">'+tr('加载中…','Loading…')+'</div><button class="btn ghost" onclick="closeSheet()">'+tr('关闭','Close')+'</button>');
+  const host=$('accountRows');
+  const current=()=>session===tabSession&&canReviewAccounts()&&host===$('accountRows');
+  try{
+    const data=await accessRows();
+    if(!current())return;
+    const roles={owner:tr('老板','Owner'),viewer:tr('只读','Viewer'),supervisor:tr('主管','Supervisor'),staff:tr('员工','Staff')};
+    const fresh=new Set(newBrowsers(data));
+    const linked=data.filter(r=>r.active&&r.linked&&!r.blocked).length;
+    host.innerHTML='<b>'+tr('已关联且未停用','Active, linked and unblocked')+' · '+linked+' / '+data.length+'</b><p class="note">'+tr('马来西亚时间 · 近90天内最近30次登录。新浏览器包括首次记录、无痕模式或清除数据后的登录，不能确认使用者身份。','Malaysia time · Up to 30 sign-ins per account over 90 days. First records, private browsing or cleared data can appear as new. These records cannot identify the person.')+'</p>'+
+      data.map(r=>{
+        const history=r.history||[],n=history.filter(h=>fresh.has(h)).length;
+        return '<details class="card" style="padding:12px;overflow-wrap:anywhere" '+(n?'open':'')+'><summary><b>'+esc(r.name)+'</b> · '+esc(roles[r.role]||r.role)+(n?' <strong style="color:var(--red)">'+tr('新','New')+' '+n+'</strong>':'')+'<br>'+(!r.linked?tr('未关联','Unlinked'):r.blocked?tr('已封锁','Blocked'):r.active?tr('在职 · 已关联','Active · Linked'):tr('档案已停用','Inactive record'))+'<br>'+tr('上次登录 ','Last sign-in ')+accessTime(r.last)+'</summary>'+
+        (history.map(h=>'<p>'+ (fresh.has(h)?'<b>'+tr('新','New')+' · </b>':'')+esc(h.device)+'<br>'+accessTime(h.at)+'</p>').join('')||tr('暂无记录','No recent records'))+'</details>';
+      }).join('')+
+      (fresh.size?'<button class="btn" id="accessRead">'+tr('在此设备标为已查看','Mark reviewed on this device')+'</button>':'')+
+      '<button class="btn ghost" id="accessMfa">'+tr('我的两步验证','My two-step verification')+'</button>';
+    if(fresh.size)$('accessRead').onclick=()=>{
+      if(!current())return;
+      localStorage.setItem(seenKey(),String(Math.max(...Array.from(fresh,h=>Date.parse(h.at)))));
+      ++accessEpoch;$('accessAlert').style.display='none';closeSheet();checkBrowsers();
+    };
+    $('accessMfa').onclick=()=>ownerMfa(host,current);
+  }catch(e){if(current())host.textContent=tr('无法读取账号，请重新打开。','Could not load accounts. Reopen to retry.');}
+}
+async function ownerMfa(host,current){
+  const tr=secText;
+  host.innerHTML='<p>'+tr('请准备好验证器。验证后，其他设备可能需要重新登录。请妥善备份验证器，切勿分享二维码。','Have your authenticator ready. Verification may sign out other devices. Back up your authenticator and keep the QR code private.')+'</p><button class="btn" id="beginMfa">'+tr('设置验证器','Set up authenticator')+'</button>';
+  $('beginMfa').onclick=async function(){
+    this.disabled=true;
+    try{
+      const {data,error}=await sb.auth.mfa.listFactors();
+      if(!current())return;
+      if(error)throw error;
+      if(data.totp.some(f=>f.status==='verified')){host.textContent=tr('验证器已启用','Authenticator enabled');return;}
+      const res=await sb.auth.mfa.enroll({factorType:'totp',issuer:'XYM HRM'});
+      if(!current())return;
+      if(res.error)throw res.error;
+      host.innerHTML='<p>'+tr('扫描二维码并输入六位验证码','Scan with your authenticator and enter its six-digit code')+'</p><img style="width:220px;max-width:100%" alt="QR"><input id="setupOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button id="verifyOtp" class="btn">'+tr('验证','Verify')+'</button><p id="otpError"></p>';
+      host.querySelector('img').src=res.data.totp.qr_code;
+      $('verifyOtp').onclick=async function(){
+        if(!current())return;
+        this.disabled=true;
+        try{
+          const result=await sb.auth.mfa.challengeAndVerify({factorId:res.data.id,code:$('setupOtp').value.trim()});
+          if(result.error)throw result.error;
+          if(current())host.textContent=tr('验证器已启用','Authenticator enabled');
+        }catch(e){if(current())$('otpError').textContent=tr('验证失败，请重试','Verification failed. Try again.');}
+        this.disabled=false;
+      };
+    }catch(e){if(current())host.textContent=tr('无法设置验证器，请稍后重试','Authenticator setup unavailable. Try again later.');}
+  };
+}
+async function verifyOwnerSession(){
+  const {data,error}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(error||!data)throw Error(secText('验证服务不可用','Verification unavailable'));
+  if(data.currentLevel==='aal2'||data.nextLevel!=='aal2')return;
+  const factors=await sb.auth.mfa.listFactors();
+  const factor=factors.data?.totp.find(f=>f.status==='verified');
+  if(!factor)throw Error(secText('需要两步验证','Second factor required'));
+  const code=window.prompt(secText('请输入验证器中的六位验证码','Enter the six-digit code from your authenticator'));
+  if(!code||!/^\d{6}$/.test(code.trim()))throw Error(secText('需要验证码','Code required'));
+  const result=await sb.auth.mfa.challengeAndVerify({factorId:factor.id,code:code.trim()});
+  if(result.error)throw Error(secText('验证失败，请重试','Verification failed. Try again.'));
+}
 async function renderSet(){
+  const review=$('accountReview');
+  review.hidden=!canReviewAccounts();
+  review.style.display=review.hidden?'none':'';
+  review.textContent=lang==='zh'?'HRM 账号与权限':'HRM accounts & roles';
   const seq=++settingsSeq;
   const zh = lang==='zh'; phYear ||= parse(todayISO()).getFullYear();
   $('phYears').innerHTML = [phYear-1, phYear, phYear+1].map(y=>`<button class="chip sm ${y===phYear?'on':''}" onclick="phYear=${y};renderSet()">${y}</button>`).join('');
