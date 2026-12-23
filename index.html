@@ -255,7 +255,8 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 #bkShelf .bkTop{margin:0 0 12px;font-size:17px}
 .bkStage{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;max-width:416px;margin:auto}
 .bkStage .bkBook{grid-column:2;grid-row:1;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
-.bkStage .bkBook[hidden],.bkResume[hidden]{display:none}
+/* Keep both covers in the same grid cell so swiping never shifts the resume shortcut. */
+.bkStage .bkBook[hidden]{display:flex;visibility:hidden;pointer-events:none}
 .bkStage .bkCover{padding:20px 12px 12px 19px;min-height:clamp(285px,44svh,407px);border-radius:6px 19px 19px 6px;box-shadow:inset 6px 0 #0002,inset 9px 0 #fff2,0 4px #fffbee,0 6px #ae8d67,0 13px 18px #63370020}
 .bkStage .bkCover strong{font-size:clamp(23px,7vw,31px);margin:14px 0 2px}
 .bkStage .bkCover .bkEn{font-size:18px;min-height:0}
@@ -371,7 +372,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v50';
+const APP_VERSION   = 'hr-v51';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1873,7 +1874,6 @@ function turnBook(dir){
  stage.classList.add('turn');
  covers.forEach((c,i)=>c.hidden=i!==next);
  shelf.querySelectorAll('.bkDots i').forEach((d,i)=>d.classList.toggle('selected',i===next));
- const resume=shelf.querySelector('.bkResume');if(resume)resume.hidden=resume.dataset.book!==shelfBook;
  if(focused)covers[next].focus({preventScroll:true});
 }
 function booksHtml(){
@@ -1890,7 +1890,7 @@ function booksHtml(){
  let cp='';
  if(c&&label==='resume'){
   const card=DU.cards.find(x=>x.code===c.cards[i]),[a,o]=tx2(card?.title||c.title);
-  cp='<button class="bkResume" data-book="'+c.book+'" '+(c.book===shelfBook?'':'hidden')+' onclick="bkJump('+chs.indexOf(c)+','+i+')"><span class="bkDesc"><b>'+esc(a)+'</b><span class="bkEn">'+esc(o)+'</span></span><span class="bkRatio">'+(i+1)+'/'+c.cards.length+'</span><span class="bkAct">'+bkText(label)+'</span></button>';
+  cp='<button class="bkResume" onclick="bkJump('+chs.indexOf(c)+','+i+')"><span class="bkDesc"><b>'+esc(a)+'</b><span class="bkEn">'+esc(o)+'</span></span><span class="bkRatio">'+(i+1)+'/'+c.cards.length+'</span><span class="bkAct">'+bkText(label)+'</span></button>';
  }
  const shelf=BOOKS.map((b,j)=>{
   const cs=chs.filter(x=>x.book===b.id&&chState(x)!=='hidden');
