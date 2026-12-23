@@ -372,7 +372,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v51';
+const APP_VERSION   = 'hr-v52';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -583,21 +583,63 @@ $('bLogin').onclick = async ()=>{
 };
 $('inPin').addEventListener('keydown', e=>{ if(e.key==='Enter') $('bLogin').click(); });
 
-async function loadStaff(){ try { for (const x of await api.staffList()) { staffColor[x.id] = x.color; staffShort[x.id] = x.short || x.nickname; } } catch(e){} }
+async function loadStaff(){ const session=tabSession; try { const rows=await api.staffList(); if(session!==tabSession)return; for (const x of rows) { staffColor[x.id] = x.color; staffShort[x.id] = x.short || x.nickname; } } catch(e){} }
 const canRequestLeave = () => ['staff','supervisor'].includes(me?.role);
 let leaveLoad=0, rosterLoad=0, lastRequest=null;
+// Prepare only the tabs available to this account. Keep results in the existing DOM.
+const tabLoads=new Map();
+let tabSession=0, approvalSeq=0, teamSeq=0, settingsSeq=0;
+function resetTabSession(){
+  ++tabSession; tabLoads.clear(); ++approvalSeq; ++teamSeq; ++settingsSeq;
+  ++leaveLoad; ++rosterLoad; ++dutyEpoch; ++growSeq;
+  balP=null; growP=null; G=null; DU=null; phYear=null;
+  rosterCache={}; monthCache={}; staffColor={}; staffShort={}; pendingCount=0;
+  $('pendBanner').classList.add('hide');
+  for(const id of ['myBal','myList','leaveBrief','ros','legend','apList','teamTbl','clList','phList','growBody','dutyBody','phYears']) $(id).textContent='';
+}
+function loadTab(p){
+  const key=[p,lang,p==='cal'?iso(viewMonth):p==='set'?(phYear||parse(todayISO()).getFullYear()):''].join('/');
+  if(tabLoads.has(key))return tabLoads.get(key);
+  let job;
+  switch(p){
+    case 'cal': job=Promise.all([renderMonth(),canRequestLeave()?renderMine():null]);break;
+    case 'approve': if(me.role==='owner')job=Promise.all([renderApprove(),renderTeam()]);break;
+    case 'team': if(['supervisor','viewer'].includes(me.role))job=renderTeam();break;
+    case 'set': if(me.role==='owner')job=renderSet();break;
+    case 'grow': if(me.role!=='viewer')job=renderGrow();break;
+    case 'duty': job=renderDuty();break;
+  }
+  if(!job)return;
+  tabLoads.set(key,job);
+  const clear=()=>{if(tabLoads.get(key)===job)tabLoads.delete(key)};
+  job.then(clear,clear);
+  return job;
+}
+function prepareTabs(){
+  const session=tabSession,first=page;
+  const tabs=['cal','duty','grow'];
+  if(me.role==='owner')tabs.push('approve','set');
+  else if(['supervisor','viewer'].includes(me.role))tabs.push('team');
+  // Yield to the opening screen and stagger requests. A tap shares any pending load.
+  tabs.filter(p=>p!==first).forEach((p,i)=>setTimeout(()=>{
+    if(session!==tabSession||!me||page===p||document.hidden)return;
+    loadTab(p);
+  },i*75));
+}
 function enterApp(){
+  resetTabSession();
   DU=null; dutyView=null;shelfBook='sop';shelfIgnore=0;shelfDrag=null; guideScroll=null;boardOpen.clear(); dutyEpoch++; $('dutyBody').innerHTML="";
-  leaveLoad++; rosterLoad++; lastRequest=null;
+  lastRequest=null;
   $('leavePanel').open=false;
-  for(const id of ['myBal','myList','leaveBrief','ros','legend','apList','teamTbl','clList','phList']) $(id).textContent='';
+
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('hAv').textContent = initials(me);
   if (me.lang && !localStorage.getItem('xymhr_lang')) { lang = me.lang; applyLang(); }
   const d = parse(todayISO()); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   if (api.settle) api.settle();
-  try { const sc = JSON.parse(localStorage.getItem('xymhr_staffcol')||'null'); if (sc) { Object.assign(staffColor, sc.c); Object.assign(staffShort, sc.s); } } catch(e){}
-  const pp = new URLSearchParams(location.search).get('p'); setPage(['cal','mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'duty'); updateBadge(); pushPrompt(); setTimeout(warmGrow, 1200);
-  loadStaff().then(()=>{ try { localStorage.setItem('xymhr_staffcol', JSON.stringify({c:staffColor, s:staffShort})); } catch(e){} if (page==='cal') renderMonth(); });
+  try { const sc = JSON.parse(localStorage.getItem('xymhr_staffcol')||'null'); if (sc && sc.u===me.id) { Object.assign(staffColor, sc.c); Object.assign(staffShort, sc.s); } } catch(e){}
+  const pp = new URLSearchParams(location.search).get('p'); setPage(['cal','mine','approve','team','set','grow','duty'].includes(pp) ? pp : 'duty'); updateBadge(); pushPrompt(); prepareTabs();
+  const session=tabSession;
+  loadStaff().then(()=>{ if(session!==tabSession||!me)return; try { localStorage.setItem('xymhr_staffcol', JSON.stringify({u:me.id,c:staffColor, s:staffShort})); } catch(e){} if (rosterCache.ros) drawRoster(); });
 }
 
 /* =================== LANGUAGE =================== */
@@ -624,7 +666,7 @@ function setPage(p){
   if (viewOnly) $('hSub').textContent += lang==='zh' ? ' · 👁 只能查看' : ' · 👁 View only';
   $('bApply').classList.toggle('hide', !leaveVisible);
   drawTabs();
-  if (p==='cal') { renderMonth(); if(leaveVisible) renderMine(); } if (p==='approve') renderApprove(); if (p==='team' || (merged && p==='approve')) renderTeam(); if (p==='set') renderSet(); if (p==='grow') renderGrow(); if (p==='duty') renderDuty();
+  loadTab(p);
   window.scrollTo(0,0);
 }
 function drawTabs(){
@@ -655,16 +697,19 @@ function openMenu(){
     a.textContent = L[lang==='zh'?0:1];
     a.onclick = () => { closeSheet(); if (st==='on') pushOff(); else if (st==='off') pushOn(); return false; }; });
 }
-async function logout(){ closeSheet(); await api.logout(); me=null; monthCache={}; showLogin(); }
+async function logout(){ closeSheet(); await api.logout(); me=null; resetTabSession(); showLogin(); }
 async function updateBadge(){
   if (me?.role!=='owner') { $('hAv').innerHTML=esc(initials(me)); return; }
-  try { pendingCount = await api.pendingCount(); } catch(e){}
+  const session=tabSession; let count;
+  try { count=await api.pendingCount(); } catch(e){}
+  if(session!==tabSession||!me)return;
+  if(count!=null)pendingCount=count;
   $('hAv').innerHTML = esc(initials(me)) + (pendingCount ? `<span class="badge">${pendingCount}</span>` : '');
   $('pendBanner').classList.toggle('hide', !pendingCount);
   $('pendBanner').innerHTML = `<span>🔔</span><span>${lang==='zh' ? `有 ${pendingCount} 个请假申请等你批准` : `${pendingCount} leave request(s) waiting for you`}</span><span class="go">›</span>`;
   drawTabs();
 }
-async function refresh(quiet){ monthCache = {}; updateBadge(); setPage(page); if(!quiet) toast(lang==='zh'?'已更新 ✓':'Updated ✓',1200); }
+async function refresh(quiet){ tabLoads.clear(); monthCache = {}; updateBadge(); setPage(page); if(!quiet) toast(lang==='zh'?'已更新 ✓':'Updated ✓',1200); }
 
 /* =================== CALENDAR =================== */
 function monthBounds(m){ const first = new Date(m.getFullYear(), m.getMonth(), 1); const last = new Date(m.getFullYear(), m.getMonth()+1, 0);
@@ -681,13 +726,16 @@ async function renderMonth(){
   $('mTitle').innerHTML = lang==='zh' ? `${first.getMonth()+1}月<small>${first.getFullYear()} 年 · 排班表</small>` : `${first.toLocaleDateString('en-GB',{month:'long'})}<small>${first.getFullYear()} · Roster</small>`;
   $('bPrev').disabled = viewMonth <= L.min; $('bNext').disabled = viewMonth >= L.max;
   const key = iso(first);
-  if (monthCache[key]) { rosterCache = monthCache[key]; drawRoster(); }
+  if (monthCache[key]) {
+    if(rosterCache!==monthCache[key] || $('ros').dataset.language!==lang) { rosterCache=monthCache[key]; drawRoster(); }
+  }
+  else if(rosterCache.first && iso(rosterCache.first)!==key){rosterCache={}; $('ros').textContent=''; $('legend').textContent='';}
   try {
     const [ros, cal] = await Promise.all([api.roster(iso(start), iso(end)), api.calendar(iso(start), iso(end))]);
     if(current!==rosterLoad) return;
     monthCache[key] = {ros, cal, start, end, first};
     if (iso(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)) === key) { rosterCache = monthCache[key]; drawRoster(); }
-  } catch(e){ toast(errMsg(e)); }
+  } catch(e){ if(current===rosterLoad && page==='cal')toast(errMsg(e)); }
 }
 function byDay(items){ const m = {}; for (const it of items) (m[it.day] ||= []).push(it); return m; }
 function drawGrid(items, start, end, first){
@@ -757,6 +805,7 @@ function drawLegend(){
   $('legend').innerHTML = ids.map(id=>`<span><i style="background:${staffColor[id]}"></i>${esc(staffShort[id])}</span>`).join('');
 }
 function drawRoster(){
+  $('ros').dataset.language=lang;
   const {ros, cal, start, end, first} = rosterCache; const byD = {}, today = todayISO();
   for (const r of ros) if (r.text) (byD[r.day] ||= []).push(r);
   const clm = {}; for (const x of cal) if (x.kind==='closure') clm[x.day] = lang==='zh'?(x.label_zh||x.label):x.label; const cl = new Set(Object.keys(clm)); const ph = {}; for (const x of cal) if (x.kind==='holiday') ph[x.day] = lang==='zh'?(x.label_zh||x.label):x.label;
@@ -863,7 +912,7 @@ async function apSubmit(){ if (!canRequestLeave() || ap.saving || $('apGo').disa
     const newId = await api.apply({type:ap.type, start_date:s, end_date:e, half:ap.half, reason:$('apR').value.trim()||null, doc_path});
     if (account!==me) return;
     if (newId && api.notify) api.notify('new', newId);
-    closeSheet(); toast(t('submitted')); monthCache={}; lastRequest=newId;
+    closeSheet(); toast(t('submitted')); tabLoads.clear(); monthCache={}; lastRequest=newId;
     const date=parse(s), month=new Date(date.getFullYear(),date.getMonth(),1), range=limits();
     if(month>=range.min && month<=range.max) viewMonth=month;
     $('leavePanel').open=false;
@@ -878,8 +927,8 @@ async function renderMine(){
   const seq=++leaveLoad, account=me;
   const valid=()=>seq===leaveLoad && account===me;
   const brief=$('leaveBrief');
-  brief.textContent='…';
-  $('myBal').textContent='…'; $('myList').textContent='';
+  if(!brief.textContent)brief.textContent='…';
+  if(!$('myBal').textContent)$('myBal').textContent='…';
   const balances=(async()=>{
   try {
     const b = await api.balances(account.id); if(!valid())return; const y = parse(todayISO()).getFullYear();
@@ -911,12 +960,13 @@ async function doCancel(id){ if (!canRequestLeave()) return; try { await api.can
 
 /* =================== APPROVALS (owner) =================== */
 async function renderApprove(){
+  const seq=++approvalSeq;
   if (!$('apList').innerHTML) $('apList').innerHTML = '…';   // keep what is on screen while refreshing
   try {
     const balAll = allBal(); balAll.catch(()=>{});
-    const list = await api.pending();
+    const list = await api.pending(); if(seq!==approvalSeq)return;
     if (!list.length) { $('apList').innerHTML = `<div class="empty"><div>✅</div>${t('none')}</div>`; return; }
-    const bal = await balAll;
+    const bal = await balAll; if(seq!==approvalSeq)return;
     $('apList').innerHTML = list.map(r=>{
       const who = r.staff?.nickname || r.staff?.name || '';
       const left = r.type==='LEAVE' ? sumLeave(bal.filter(b=>b.staff_id===r.staff_id))
@@ -928,7 +978,7 @@ async function renderApprove(){
         ${r.doc_path?`<button class="small-btn" style="margin-top:6px" onclick="viewDoc('${esc(r.doc_path)}')">📎 ${t('viewMC')}</button>`:''}
         <div class="row" style="margin-top:10px"><button class="btn green" style="margin:0" onclick="doApprove(${r.id})">${t('approve')}</button>
         <button class="btn ghost" style="margin:0" onclick="askReject(${r.id})">${t('reject')}</button></div></div>`; }).join('');
-  } catch(e){ $('apList').textContent = errMsg(e); }
+  } catch(e){ if(seq===approvalSeq)$('apList').textContent = errMsg(e); }
 }
 let balP = null;   // one balances call shared by the approve list and the team table
 function allBal(){ if (!balP) { const p = balP = api.balances(); const end = ()=>{ if (balP===p) balP = null; }; p.then(end, end); } return balP; }
@@ -940,13 +990,14 @@ async function viewDoc(path){ try { const u = await api.docUrl(path); sheet(`<im
 
 /* =================== TEAM BALANCE =================== */
 async function renderTeam(){
+  const seq=++teamSeq;
   if (!$('teamTbl').innerHTML) $('teamTbl').innerHTML = '<tr><td>…</td></tr>';
   try {
-    const b = await allBal(); const ids = [...new Set(b.map(r=>r.staff_id))];
+    const b = await allBal(); if(seq!==teamSeq)return; const ids = [...new Set(b.map(r=>r.staff_id))];
     $('teamTbl').innerHTML = `<tr><th>${t('who')}</th><th>${t('leaveCol')}</th><th>${t('sickCol')}</th></tr>` +
       ids.map(id=>{ const rs = b.filter(r=>r.staff_id===id); const y = parse(todayISO()).getFullYear();
         return `<tr onclick="openHistory('${id}','${esc(rs[0].who)}')" style="cursor:pointer"><td><span class="dot" style="background:${staffColor[id]||'#999'}"></span><b>${esc(rs[0].who)}</b> <span class="sub">›</span></td><td><b style="color:var(--red);font-size:17px">${num(sumLeave(rs))}</b></td><td>${num(rs.filter(r=>r.bucket==='SL'&&r.leave_year===y).reduce((a,r)=>a+Number(r.avail_days),0))}</td></tr>`; }).join('');
-  } catch(e){ $('teamTbl').innerHTML = `<tr><td>${esc(errMsg(e))}</td></tr>`; }
+  } catch(e){ if(seq===teamSeq)$('teamTbl').innerHTML = `<tr><td>${esc(errMsg(e))}</td></tr>`; }
 }
 
 async function openHistory(id, name){
@@ -1000,11 +1051,11 @@ function modList(sid, pc, canTick){
 }
 function warmMarks(){ if (!DEMO && G && ['owner','supervisor'].includes(me?.role)) for (const s of G.team) loadMarks(s.id).catch(()=>{}); }
 function startGrow(){ if (!growP) { const p = growP = loadGrow(); const end = ()=>{ if (growP===p) growP = null; }; p.then(end, end); } return growP; }
-function warmGrow(){ if (me && !DEMO && G?.u !== me.id) startGrow().then(warmMarks).catch(()=>{}); }   // load ahead after login
+
 async function renderGrow(fresh){
   const el = $('growBody'), u = me.id, had = G?.u === u;
   if (fresh) growP = null;
-  if (had) paintGrow(el); else el.innerHTML = `<div class="note">…</div>`;
+  if (had) { if (fresh || !el.firstChild || el.dataset.language!==lang) paintGrow(el); } else el.innerHTML = `<div class="note">…</div>`;
   const before = had ? JSON.stringify({...G, ex:0}) + JSON.stringify(G.ex?.[u]) : '';
   try { await startGrow(); } catch(e){ if (!had && me?.id === u) el.textContent = errMsg(e); return; }
   if (me?.id !== u || G?.u !== u) return;
@@ -1012,6 +1063,7 @@ async function renderGrow(fresh){
   warmMarks();
 }
 function paintGrow(el){
+  el.dataset.language=lang;
   const zh = lang==='zh';
   let h = '';
   const mine = G.team.find(s=>s.id===me.id);
@@ -1192,22 +1244,23 @@ let phYear = null;
 const fmtDay = k => { const d = parse(k); return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} · ${(lang==='zh'?['日','一','二','三','四','五','六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[d.getDay()]}`; };
 const jattr = o => esc(JSON.stringify(o));
 async function renderSet(){
+  const seq=++settingsSeq;
   const zh = lang==='zh'; phYear ||= parse(todayISO()).getFullYear();
   $('phYears').innerHTML = [phYear-1, phYear, phYear+1].map(y=>`<button class="chip sm ${y===phYear?'on':''}" onclick="phYear=${y};renderSet()">${y}</button>`).join('');
   const phP = api.holidays(phYear); phP.catch(()=>{});
   try {
-    const cl = await api.closures();
+    const cl = await api.closures(); if(seq!==settingsSeq)return;
     $('clList').innerHTML = cl.map(c=>`<div class="split" style="padding:9px 0;border-bottom:1px solid var(--line)">
         <div><b>${fmtDay(c.day)}</b><div class="sub">${c.uses_rl?`<span class="st pending">${zh?'用补假':'uses replacement'}</span> `:''}${esc(c.reason||'')}</div></div>
         <button class="small-btn" data-o="${jattr(c)}" onclick="closureSheet(JSON.parse(this.dataset.o))">✏️</button></div>`).join('') || `<div class="note">–</div>`;
-  } catch(e){ $('clList').textContent = errMsg(e); }
+  } catch(e){ if(seq===settingsSeq)$('clList').textContent = errMsg(e); }
   try {
-    const ph = await phP, n = ph.filter(h=>h.counts_rl).length;
+    const ph = await phP; if(seq!==settingsSeq)return; const n = ph.filter(h=>h.counts_rl).length;
     $('phList').innerHTML = `<div class="sub" style="margin-bottom:4px">${zh?`已选 ${n} 天补假`:`${n} replacement holidays ticked`}</div>` + ph.map(h=>`<div class="split" style="padding:9px 0;border-bottom:1px solid var(--line)">
         <label style="display:flex;gap:10px;align-items:center;flex:1"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${h.counts_rl?'checked':''} onchange="tickHoliday('${h.day}', this.checked)">
         <div><b>${esc(zh?(h.name_zh||h.name_en):h.name_en)}</b><div class="sub">${fmtDay(h.day)}</div></div></label>
         <button class="small-btn" data-o="${jattr(h)}" onclick="holidaySheet(JSON.parse(this.dataset.o))">✏️</button></div>`).join('');
-  } catch(e){ $('phList').textContent = errMsg(e); }
+  } catch(e){ if(seq===settingsSeq)$('phList').textContent = errMsg(e); }
 }
 function closureSheet(c){
   const zh = lang==='zh', isNew = !c.id;
@@ -1402,15 +1455,17 @@ function dutyRowsHtml(code, keep){
 }
 async function renderDuty(){
   const el = $('dutyBody'), epoch=++dutyEpoch;
-  if(DU)paintDuty(el);
+  if(DU&&(!el.firstChild||el.dataset.language!==lang))paintDuty(el);
   if (!DU) { let c = null; try { c = JSON.parse(localStorage.getItem('xymhr_du')||'null'); } catch(e){}
     if (c && c.u === me.id) { DU = Object.assign({staff:[],users:[],reads:[]}, c); paintDuty(el); } else el.innerHTML = `<div class="note">…</div>`; }
   try { await loadDuty(epoch); } catch(e){ if (epoch===dutyEpoch&&!DU) el.textContent = errMsg(e); return; }
   if(epoch!==dutyEpoch||!me||!DU)return;
-  if(page==='duty'){if($('workBoard'))boardOpen=new Set([...$('workBoard').querySelectorAll('details[open]')].map(d=>d.dataset.group));paintDuty(el);repaintBoard();}
+  paintDuty(el);
+  repaintBoard();
 }
 let dutySection=(id,label,hint,path)=>`<details id="${id}" class="dutyFold" ${$(id)?.open?'open':''}><summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg><span>${label}<small>${hint}</small></span></summary>`;
 function paintDuty(el){
+  el.dataset.language=lang;
   const zh=lang==='zh', owner=me.role==='owner',code=boardRole();
   let h='';
   if(owner){
