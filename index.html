@@ -388,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v59';
+const APP_VERSION   = 'hr-v60';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1070,8 +1070,19 @@ function modList(sid, pc){   // no tick outside: an item is done when its markin
     const how = (h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')), by = m.sign_by ? (b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' ')) : '';
     return `<div class="item" style="margin:6px 0;cursor:pointer" role="button" tabindex="0" onclick="openMark('${sid}','${m.code}')">
       <div style="flex:1"><b>${modNo(m)}</b> ${esc(zh?m.title_zh:m.title_en)}
-        <div class="k">${t ? fmtDay(t.passed_on) : last?.last_passed ? (zh?'实做合格，还要笔试合格':'Practical passed, the written exam is still needed') : esc(how + (by?` · ${zh?'评分':'marked by'}: ${by}`:''))}</div></div><span style="white-space:nowrap">${badge} <span class="k">›</span></span></div>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
+        <div class="k">${t ? fmtDay(t.passed_on) : last?.last_passed ? (zh?'实测合格，还要笔试合格':'Practical passed, the written exam is still needed') : esc(how + (by?` · ${zh?'评分':'marked by'}: ${by}`:''))}</div></div><span style="white-space:nowrap">${badge} <span class="k">›</span></span></div>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
 }
+let growTab = null;   // 'p' = 实测 (marked by the supervisor), 'w' = 笔试 (answered on the phone); null = not chosen yet
+function growTabs(sid, pc, mine){
+  const zh = lang==='zh', mc = mcFor(sid, pc), on = growTab || (mine && mc.some(x=>x.live) ? 'w' : 'p'), n = mc.filter(x=>x.live).length;
+  const b = (k, txt) => `<button data-gt="${k}" aria-pressed="${on===k}" class="btn ${on===k?'':'ghost'}" style="flex:1;margin:0" onclick="pickGrowTab('${k}')">${txt}</button>`;
+  return `<div style="display:flex;gap:10px;margin:14px 0 10px">${b('p', zh?'✋ 实测':'✋ Practical')}${b('w', (zh?'📝 笔试':'📝 Written')+(n?` · ${n}`:''))}</div>
+    <div data-gp="p" ${on==='p'?'':'hidden'}><div class="note">${mine?(zh?'主管看着你做，然后打分。点进去看标准。':'Your supervisor watches and marks. Tap to see what is checked.'):(zh?'看着他做，点进去打分':'Watch them do it, then tap an item to mark it')}</div>${pc?modList(sid, pc):''}</div>
+    <div data-gp="w" ${on==='w'?'':'hidden'}><div class="note">${mine?(zh?'主管开考后，在这里开始':'Start here once your supervisor opens the exam'):(zh?'按「开考」，他用自己的手机答题':'Press Open, they answer on their own phone')}</div>${mcCards(sid, pc, mine) || `<div class="card">${zh?'这个职位的笔试还在准备':'The written exam for this position is being prepared'}</div>`}</div>`;
+}
+function pickGrowTab(k){ growTab = k;
+  document.querySelectorAll('[data-gt]').forEach(b=>{ const on = b.dataset.gt===k; b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('[data-gp]').forEach(d=>{ d.hidden = d.dataset.gp!==k; }); }
 function warmMarks(){ if (!DEMO && G && ['owner','supervisor'].includes(me?.role)) for (const s of G.team) loadMarks(s.id).catch(()=>{}); }
 function startGrow(){ if (!growP) { const p = growP = loadGrow(); const end = ()=>{ if (growP===p) growP = null; }; p.then(end, end); } return growP; }
 
@@ -1101,7 +1112,7 @@ function paintGrow(el){
         <div class="tile"><b>${d}/${t}</b><span>${zh?'这级课程':'This level training'}</span></div></div></div>
       ${(()=>{ const r = G.revs?.find(x=>x.staff_id===mine.id && x.period===curPeriod());
         return r ? `<div class="card" style="cursor:pointer" onclick="openReview('${mine.id}')"><div class="split"><b>📝 ${r.period} ${zh?(r.status==='done'?'考核结果':'考核：请自评'):(r.status==='done'?'review result':'review: self-score')}</b><span class="sub">›</span></div>${r.status==='done'?`<div class="sub">${r.total} ${zh?'分':'pts'} · ${zh?'薪级':'grade'} ${r.grade_before}→${r.grade_after}</div>`:''}</div>` : ''; })()}
-      <div class="sec">📚 ${zh?'这一级要学的 · 点进去看标准':'Training for this level · tap to see what is checked'}</div>${bar(d,t)}${modList(mine.id, mine.position_code)}${mcCards(mine.id, mine.position_code, true)}`;
+      ${bar(d,t)}${growTabs(mine.id, mine.position_code, true)}`;
     if (nx) {   /* one level at a time: the next list opens only after promotion */
       h += `<div class="note">🔒 ${zh?'完成这一级，才会打开下一级：':'Finish this level to open the next one: '}${esc(zh?nx.name_zh:nx.name_en)}</div>`; }
   }
@@ -1131,8 +1142,7 @@ async function openGrowStaff(sid){
       <label class="field"><span>${zh?'这个职位开始日期':'In this position since'}</span><input type="date" id="gSince" value="${s.position_since||''}"></label>
       <button class="btn" onclick="saveGrowStaff('${s.id}')">${t('rSave')}</button></details><div class="note" id="gHint" hidden></div>`
     : `<div class="note">${esc(posName(s.position_code))} · ${zh?'薪级':'grade'} ${s.grade}/5</div>`}
-    <div id="gList"><div class="sec">📚 ${zh?'实做 · 点进去评分':'Practical · tap an item to mark it'}</div>${s.position_code?modList(s.id, s.position_code):''}
-    ${mcCards(s.id, s.position_code, false)}
+    <div id="gList">${s.position_code?growTabs(s.id, s.position_code, false):''}
     ${nx?`<div class="note">🔒 ${zh?'下一级（升级后才打开）：':'Next level (opens after promotion): '}${esc(zh?nx.name_zh:nx.name_en)}</div>`:''}</div>
     <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
 }
@@ -1180,7 +1190,7 @@ async function saveMark(){
   if (MK.busy || markSum().left) return; MK.busy = true; $('mkSave').disabled = true;
   const zh = lang==='zh', sid = MK.sid;
   try { const {data, error} = await sb.rpc('exam_action_save', {p_staff:sid, p_paper:MK.paper, p_done:MK.items.filter(i=>MK.v[i.id]===1).map(i=>i.id), p_note:(MK.note||'').trim()||null}); if (error) throw error;
-    toast(data.passed ? (data.done===false ? (zh?`✓ ${data.score} 分，实做合格。还要笔试合格才算完成。`:`✓ ${data.score}, practical passed. The written exam is still needed.`) : (zh?`✓ ${data.score} 分，合格，已完成`:`✓ ${data.score}, passed and done`)) : (zh?`${data.score} 分，还没合格`:`${data.score}, not passed yet`), 5000);
+    toast(data.passed ? (data.done===false ? (zh?`✓ ${data.score} 分，实测合格。还要笔试合格才算完成。`:`✓ ${data.score}, practical passed. The written exam is still needed.`) : (zh?`✓ ${data.score} 分，合格，已完成`:`✓ ${data.score}, passed and done`)) : (zh?`${data.score} 分，还没合格`:`${data.score}, not passed yet`), 5000);
     await loadMarks(sid); { const {data:tr} = await sb.from('staff_training').select('*'); if (tr) G.tr = tr; } await openGrowStaff(sid); paintGrow($('growBody'));
   } catch(e){ MK.busy = false; $('mkSave').disabled = false; toast(errMsg(e), 4000); }
 }
@@ -1192,15 +1202,17 @@ async function saveGrowStaff(sid){
 }
 /* ---- multiple-choice exam (29 Exams.sql: exam_papers kind 'mc'). The app never reads the answers: open, start and submit are database functions ---- */
 let XM = null;
-const mcFor = (sid, pc) => { const codes = pc ? modsFor(pc).map(m=>m.code) : []; return (G.ex?.[sid]||[]).filter(x=>x.kind==='mc' && (x.live || x.modules.some(c=>codes.includes(c)))); };
+const mcPos = x => G.pos.find(p=>p.code===G.mods.find(m=>x.modules.includes(m.code))?.position_code);
+const mcFor = (sid, pc) => { const p = G.pos.find(x=>x.code===pc);   // own level first, then every level below it (front seq 1–9, kitchen seq 11+)
+  return (G.ex?.[sid]||[]).filter(x=>{ if (x.kind!=='mc') return false; const q = mcPos(x); return x.live || !!(p && q && q.seq<=p.seq && (q.seq<10)===(p.seq<10)); }).sort((a,b)=>(mcPos(b)?.seq||0)-(mcPos(a)?.seq||0)); };
 const mcLast = x => { const zh = lang==='zh'; return x.tries ? `<b style="color:${x.last_passed?'var(--green)':'var(--red2)'}">${x.last_score}</b> · ${zh?(x.last_passed?'合格':'不合格'):(x.last_passed?'passed':'not passed')} · ${zh?`考了 ${x.tries} 次`:`${x.tries} ${x.tries===1?'try':'tries'}`}` : (zh?'还没考过':'Not taken yet'); };
 function mcCards(sid, pc, mine){
   const zh = lang==='zh', list = mcFor(sid, pc); if (!list.length) return '';
   const can = !mine && !viewOnly && sid!==me.id;
-  return `<div class="sec">📝 ${zh?'笔试 · 用自己手机答题':'Written exam · answered on their own phone'}</div>` + list.map(x=>{
+  return list.map(x=>{
     const btn = mine ? (x.live ? `<button class="btn green" style="margin-top:10px" onclick="examStart('${x.paper}')">${x.live==='started'?(zh?'继续考试':'Continue the exam'):(zh?'开始考试':'Start the exam')}</button>` : '')
       : can ? (x.live ? `<div class="sub" style="margin-top:6px">⏳ ${x.live==='started'?(zh?'正在考':'Taking it now'):(zh?'已开，等他用自己的手机考':'Open. They can start on their own phone')}</div><button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examCancel('${sid}','${x.paper}','${x.live}',this)">✕ ${zh?'取消这次考试':'Cancel this exam'}</button>` : `<button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examOpen('${sid}','${x.paper}',this)">${zh?(x.tries?'再开一次':'开考'):(x.tries?'Open again':'Open the exam')}</button>`) : '';
-    return `<div class="card"><b>${esc(zh?x.title.zh:x.title.en)}</b><div class="sub">${mcLast(x)} · ${zh?'合格':'Pass'} ${x.pass}</div>${btn}</div>`; }).join('');
+    return `<div class="card"><div class="split"><b>${esc(zh?x.title.zh:x.title.en)}</b><span class="sub">${esc(posName(mcPos(x)?.code))}</span></div><div class="sub">${mcLast(x)} · ${zh?'合格':'Pass'} ${x.pass}</div>${btn}</div>`; }).join('');
 }
 async function examOpen(sid, paper, b){
   const zh = lang==='zh'; if (b) b.disabled = true;
