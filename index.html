@@ -182,6 +182,15 @@ body.land .rotb,body.rot .rotb{background:var(--red);color:#fff}
 .demo{background:#F2C14E;color:#2B2320;text-align:center;font-size:12px;padding:3px}
 .empty{text-align:center;color:var(--quiet);padding:30px 10px}
 .empty div{font-size:36px;margin-bottom:6px}
+.disciplineGuide{margin:18px 0;padding:14px;background:#fffaf0;border:1px solid #eadcc4;border-radius:14px;overflow-wrap:anywhere}
+.disciplineGuide h3{margin:0 0 8px;font-size:18px;color:#791f1f}
+.disciplineGuide details{border-top:1px solid #e6dacf}
+.disciplineGuide summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 0;cursor:pointer;list-style:none}
+.disciplineGuide summary::-webkit-details-marker{display:none}
+.disciplineGuide summary:after{content:"+";margin-left:auto;color:#791f1f;font-size:20px}
+.disciplineGuide details[open] summary:after{content:"−"}
+.disciplineGuide .levelNo{background:#791f1f;color:white;border-radius:50%;flex:none;width:30px;line-height:30px;text-align:center;font-size:14px;font-weight:700}
+.disciplineGuide details .bkText{padding:0 4px 12px;font-size:16px}
 #bkShelf{margin:12px auto 24px;max-width:540px}.bkEn{display:block;font-size:13px;line-height:1.25;font-weight:500;opacity:.88;margin-top:3px}.bkTop,.bkResume{display:flex;align-items:center;justify-content:space-between;gap:10px}.bkTop{margin:10px 0;font-size:20px}.bkPick{font:600 14px inherit;font-size:14px;width:auto;max-width:50%;background:#f6efe3;border:1px solid #e7ddca;border-radius:20px;padding:9px 12px;color:#34261e;min-height:42px}.bkResume,.bkBook{border:none;font:inherit;width:100%;cursor:pointer;color:#34261e}.bkResume{padding:8px 9px 8px 13px;border-radius:14px;background:#fae9b8;text-align:left;margin-bottom:17px}.bkDesc{min-width:0;flex:1}.bkDesc>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bkDesc b{font-size:15px}.bkRatio{font-size:12px}.bkAct{background:#b21c21;color:white;border-radius:10px;padding:7px 10px;text-align:center;font-size:14px;font-weight:700;max-width:43%}.bkAct .bkEn{font-size:11px;opacity:1}.bkGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.bkBook{display:flex;flex-direction:column;min-width:0;background:none;text-align:center;padding:0}.bkCover{width:100%;flex:1;min-height:clamp(245px,70vw,320px);display:flex;align-items:center;flex-direction:column;background:linear-gradient(130deg,#c52729,#990f19);color:#fff7e5;border-radius:5px 15px 15px 5px;padding:15px 8px 12px 14px;box-shadow:inset 5px 0 #0002,inset 8px 0 #fff2,0 3px #fffbee,0 5px #ae8d67,0 9px 13px #63370020}.bkGold{background:linear-gradient(130deg,#ffe398,#f4b536);color:#562514}.bkCover small{letter-spacing:2px;font:700 11px Arial}.bkCover strong{font-size:clamp(18px,5vw,23px);line-height:1.35;margin:12px 0 8px;overflow-wrap:anywhere;text-wrap:balance}.bkCover .bkEn{font:bold 16px/1.15 Georgia,serif;min-height:37px;opacity:1}.bkCover img{margin:auto 0 0;object-fit:contain;height:clamp(118px,34vw,168px);width:100%}.bkStats{font-size:13px;margin:14px auto 5px}.bkStats .bkEn{display:inline;margin-left:4px}.bkBook progress{width:100%;height:6px;accent-color:#28664c}.bkNav{position:sticky;bottom:0;background:var(--bg,#fffaf3);padding:10px 0 max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;margin-top:15px}.bkNav button{white-space:normal;height:auto}.bkNav .bkEn{font-size:12px}.bkChapter{background:#fffaf1;border-radius:14px;padding:14px;text-align:center;font-weight:800;font-size:22px;margin:12px 0}.bkChapter .bkEn{font:600 17px Georgia}.bkText{line-height:1.48;font-size:17px}.bkText .bkEn{font-size:15px;line-height:1.42;color:#625549}.bkBook:active,.bkResume:active{transform:translateY(2px)}
 
 .bookSearch{display:block;width:100%;margin:12px 0;padding:12px 14px;border:1px solid var(--line2);background:white;border-radius:12px;font-size:16px}
@@ -388,7 +397,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v65';
+const APP_VERSION   = 'hr-v66';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -2584,6 +2593,38 @@ function zoomHygiene(btn){
   document.body.append(d);
   d.showModal();
 }
+function disciplineGuide(){
+  const heading = {"zh":"违反店规后可能采取的措施","en":"Possible action for house rule violations","my":"ဆိုင်စည်းကမ်းဖောက်ဖျက်ပါက အရေးယူနိုင်သည့်နည်းလမ်းများ","bn":"দোকানের নিয়ম ভাঙলে সম্ভাব্য ব্যবস্থা","ta":"கடை விதிகளை மீறினால் எடுக்கக்கூடிய நடவடிக்கைகள்"};
+  const intro = {"zh":"公司会先查明事实，听取你的解释，再根据情节轻重、是否重犯及相关记录决定如何处理。","en":"We check the facts and hear your explanation first. We consider how serious the incident was, whether it happened before and any relevant records.","my":"ဖြစ်ရပ်ကို စစ်ဆေးပြီး သင့်ရှင်းလင်းချက်ကို ဦးစွာ နားထောင်ပါမည်။ ပြစ်မှု၏ပြင်းထန်မှု၊ ထပ်မံကျူးလွန်မှုနှင့် သက်ဆိုင်ရာမှတ်တမ်းများကို ထည့်သွင်းစဉ်းစားပါမည်။","bn":"আগে ঘটনা যাচাই করে আপনার বক্তব্য শোনা হবে। ঘটনার গুরুত্ব, পুনরাবৃত্তি ও প্রাসঙ্গিক রেকর্ড বিবেচনা করা হবে।","ta":"முதலில் உண்மைகளைச் சரிபார்த்து உங்கள் விளக்கத்தைக் கேட்போம். சம்பவத்தின் தீவிரம், மீண்டும் நடந்துள்ளதா என்பதையும் தொடர்புடைய பதிவுகளையும் கருத்தில் கொள்வோம்."};
+  const note = {"zh":"严重违规可直接进行调查，无需逐级警告。经适当调查确认严重或持续违规后，公司可考虑解雇。警告次数不会自动导致解雇。","en":"Serious cases can go straight to investigation. We may consider dismissal if a fair inquiry confirms serious or persistent misconduct. No warning count automatically leads to dismissal.","my":"ပြင်းထန်သောကိစ္စများကို အဆင့်ဆင့် သတိပေးရန်မလိုဘဲ တိုက်ရိုက်စစ်ဆေးနိုင်သည်။ မျှတစွာ စစ်ဆေးပြီး ပြင်းထန်သော သို့မဟုတ် ဆက်တိုက်စည်းကမ်းဖောက်ဖျက်မှု အတည်ပြုပါက အလုပ်မှထုတ်ပယ်ရန် စဉ်းစားနိုင်သည်။ သတိပေးအကြိမ်ရေကြောင့် အလိုအလျောက် အလုပ်မထုတ်ပါ။","bn":"গুরুতর ঘটনার সরাসরি তদন্ত হতে পারে। ন্যায্য তদন্তে গুরুতর বা চলমান অসদাচরণ প্রমাণিত হলে চাকরিচ্যুতি বিবেচনা করা হতে পারে। নির্দিষ্ট সংখ্যক সতর্কতায় স্বয়ংক্রিয়ভাবে চাকরি যায় না।","ta":"கடுமையான சம்பவங்களை நேரடியாக விசாரிக்கலாம். நியாயமான விசாரணையில் கடுமையான அல்லது தொடர்ச்சியான தவறு உறுதியானால் பணி நீக்கம் பரிசீலிக்கப்படலாம். எச்சரிக்கைகளின் எண்ணிக்கையால் தானாகப் பணி நீக்கம் செய்யப்படாது."};
+  const hint = {"zh":"点击查看例子","en":"Tap for examples","my":"ဥပမာကြည့်ရန် နှိပ်ပါ","bn":"উদাহরণ দেখতে চাপুন","ta":"எடுத்துக்காட்டுகளைக் காணத் தட்டவும்"};
+  const levels = [
+    [{"zh":"口头提醒","en":"Verbal reminder","my":"နှုတ်ဖြင့် အသိပေးခြင်း","bn":"মৌখিকভাবে মনে করিয়ে দেওয়া","ta":"வாய்மொழி நினைவூட்டல்"},
+     {"zh":"首次忘戴后厨发网，提醒后马上戴好。","en":"A kitchen worker forgets their hairnet once and puts it on when reminded.","my":"မီးဖိုချောင်ဝန်ထမ်းက ဆံပင်ပိုက်စွပ်ရန် ပထမအကြိမ်မေ့ပြီး ပြောသည်နှင့် ချက်ချင်းစွပ်သည်။","bn":"রান্নাঘরের কর্মী প্রথমবার হেয়ারনেট পরতে ভুলে গেলে মনে করিয়ে দিতেই পরে নেন।","ta":"சமையலறை ஊழியர் முதல் முறை முடி வலை அணிய மறந்து, நினைவூட்டியதும் அணிகிறார்."}],
+    [{"zh":"口头警告","en":"Verbal warning","my":"နှုတ်ဖြင့် သတိပေးခြင်း","bn":"মৌখিক সতর্কতা","ta":"வாய்மொழி எச்சரிக்கை"},
+     {"zh":"提醒后又出现同样的卫生问题。","en":"The same hygiene issue happens again after a reminder.","my":"အသိပေးပြီးနောက် တူညီသော သန့်ရှင်းရေးပြဿနာ ထပ်ဖြစ်သည်။","bn":"মনে করিয়ে দেওয়ার পরও একই স্বাস্থ্যবিধি লঙ্ঘন হয়।","ta":"நினைவூட்டிய பிறகும் அதே சுகாதாரத் தவறு மீண்டும் நிகழ்கிறது."}],
+    [{"zh":"书面警告","en":"Written warning","my":"စာဖြင့် သတိပေးခြင်း","bn":"লিখিত সতর্কতা","ta":"எழுத்துப்பூர்வ எச்சரிக்கை"},
+     {"zh":"口头警告后，仍多次违反同一店规。","en":"An employee keeps breaking the same rule after a verbal warning.","my":"နှုတ်ဖြင့် သတိပေးပြီးနောက် တူညီသောစည်းကမ်းကို ဆက်လက်ဖောက်ဖျက်သည်။","bn":"মৌখিক সতর্কতার পরও কর্মী বারবার একই নিয়ম ভাঙেন।","ta":"வாய்மொழி எச்சரிக்கைக்குப் பிறகும் அதே விதியைத் தொடர்ந்து மீறுகிறார்."}],
+    [{"zh":"最终警告","en":"Final warning","my":"နောက်ဆုံး သတိပေးခြင်း","bn":"চূড়ান্ত সতর্কতা","ta":"இறுதி எச்சரிக்கை"},
+     {"zh":"已收到书面警告，也有机会改正，但仍未改善。","en":"The problem continues after a written warning and a chance to correct it.","my":"စာဖြင့် သတိပေးပြီး ပြင်ဆင်ရန် အခွင့်အရေးပေးသော်လည်း မပြင်ဆင်ပါ။","bn":"লিখিত সতর্কতা ও সংশোধনের সুযোগ দেওয়ার পরও সমস্যাটি চলতে থাকে।","ta":"எழுத்துப்பூர்வ எச்சரிக்கையும் திருத்திக்கொள்ள வாய்ப்பும் அளித்த பிறகும் பிரச்சினை தொடர்கிறது."}],
+    [{"zh":"解雇","en":"Dismissal","my":"အလုပ်မှ ထုတ်ပယ်ခြင်း","bn":"চাকরিচ্যুতি","ta":"பணி நீக்கம்"},
+     {"zh":"经调查证实有人故意偷取店内现金。","en":"An inquiry confirms deliberate theft of cash from the till.","my":"စုံစမ်းစစ်ဆေးမှုအရ ငွေသိမ်းကောင်တာမှ တမင်ငွေခိုးယူကြောင်း အတည်ပြုသည်။","bn":"তদন্তে প্রমাণিত হয়েছে যে ইচ্ছাকৃতভাবে ক্যাশবাক্স থেকে টাকা চুরি করা হয়েছে।","ta":"காசுப் பெட்டியிலிருந்து வேண்டுமென்றே பணம் திருடப்பட்டது விசாரணையில் உறுதியாகிறது."}]
+  ];
+  const pair = o => {
+    const [a,b] = tx2(o);
+    return esc(a)+(b && b!==a ? '<span class="bkEn">'+esc(b)+'</span>' : '');
+  };
+  return `<section class="disciplineGuide">
+    <h3>${pair(heading)}</h3>
+    <div class="bkText">${pair(intro)}</div>
+    <div class="sub" style="margin:12px 0 5px">${pair(hint)}</div>
+    ${levels.map(([action,example],i)=>`<details>
+      <summary><span class="levelNo">0${i+1}</span><strong>${pair(action)}</strong></summary>
+      <div class="bkText">${pair(example)}</div>
+    </details>`).join('')}
+    <div class="bkText" style="margin-top:12px">${pair(note)}</div>
+  </section>`;
+}
 function cardHtml(code){
   const c = DU.cards.find(x=>x.code===code); if (!c) return '';
   const cl = cardLangGet(), k = c.content, B = (o,sz) => {const [a,z]=tx2(o);return '<div class="bkText" style="font-size:'+(sz?21:17)+'px">'+esc(a)+(z?'<span class="bkEn">'+esc(z)+'</span>':'')+'</div>'};
@@ -2600,6 +2641,7 @@ function cardHtml(code){
     ${mediaHtml(k)}${H('why')}${B(k.why)}
     ${H('steps')}${list(k.steps)}
     ${k.cook?.length ? H('cook')+list(k.cook) : ''}
+    ${code==='HB1-07' ? disciplineGuide() : ''}
     ${H('std')}<div style="border-left:4px solid #2e7d32;padding-left:10px">${B(k.std)}</div>
     ${H('bad')}<div style="border-left:4px solid #c0392b;padding-left:10px">${B(k.bad)}</div>
     <button class="btn" style="width:100%;margin-top:16px;${done?'opacity:.6':''}" onclick="markRead('${code}')">${done ? CARD_LBL.en.done + (cl!=='en' ? ' · '+CARD_LBL[cl].done : '') : CARD_LBL.en.read + (cl!=='en' ? ' · '+CARD_LBL[cl].read : '')}</button>`;
