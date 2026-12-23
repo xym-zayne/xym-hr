@@ -374,7 +374,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v55';
+const APP_VERSION   = 'hr-v56';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -2152,10 +2152,71 @@ const hbStore=()=>sb.storage.from('hr-handbook-inbox');
 function hbSubmitAllowed(){
  return !DEMO&&!viewOnly&&me?.active&&['owner','staff','supervisor'].includes(me.role);
 }
+async function hbLocked(code){
+ const {data,error}=await sb.rpc('hb_locked',{p_code:code});
+ if(error||typeof data!=='boolean')throw Error();
+ return data;
+}
+function hbClosed(box){
+ const note=document.createElement('p');note.className='note';
+ note.textContent=secText('此页已锁定，暂停收件。','Submissions are locked for this page.');
+ box.replaceWith(note);
+}
+async function hbCheckPage(box){
+ if(!box)return;
+ try{
+  if(await hbLocked(box.dataset.topic))hbClosed(box);
+  else box.style.display='';
+ }catch(e){
+  if(!box.isConnected)return;
+  const retry=document.createElement('button');retry.className='btn ghost';
+  retry.textContent=secText('无法检查上传状态，点此重试','Check submission status again');
+  retry.onclick=()=>{retry.remove();hbCheckPage(box);};box.before(retry);
+ }
+}
+async function hbReviewLock(holder,code,title,current){
+ if(!current()||!canReviewAccounts())return;
+ const t=secText,btn=document.createElement('button'),status=document.createElement('p');
+ btn.className='btn ghost';status.className='note';status.setAttribute('role','status');
+ holder.append(status,btn);
+ const valid=()=>current()&&btn.isConnected&&canReviewAccounts();
+ let locked;
+ function draw(value){
+  locked=value;
+  status.textContent=value?t('本页已锁定，所有人暂停上传。','Locked for all uploads on this page.'):t('本页可接收新素材。','This page accepts new submissions.');
+  btn.textContent=value?t('重新开放上传','Reopen submissions'):t('已审核，锁定本页上传','Review and lock this page');
+  btn.disabled=false;
+ }
+ function failed(){
+  locked=undefined;btn.disabled=false;
+  status.textContent=t('状态未确认，请重试。','Status unconfirmed. Check again.');
+  btn.textContent=t('刷新状态','Refresh status');
+ }
+ async function read(){
+  btn.disabled=true;btn.textContent=t('检查中…','Checking…');
+  try{const value=await hbLocked(code);if(valid())draw(value);}catch(e){if(valid())failed();}
+ }
+ btn.onclick=async()=>{
+  if(!valid()||btn.disabled)return;
+  if(locked===undefined)return read();
+  const next=!locked;
+  if(!confirm((title||code)+'\n'+(next?t('锁定本页所有人的上传？已提交的素材会保留。','Stop all uploads for this page? Existing files will be kept.'):t('重新允许大家上传到本页？','Allow new uploads to this page again?'))))return;
+  btn.disabled=true;
+  try{
+   const {data,error}=await sb.rpc('hb_set_lock',{p_code:code,p_locked:next});
+   if(error||data!==next)throw Error();
+   if(valid()){
+    draw(next);
+    holder.closest('#cardBody')?.querySelectorAll('details[open]').forEach(el=>{if(!el.contains(holder))el.open=false;});
+   }
+  }catch(e){if(valid())failed();}
+ };
+ await read();
+}
 function hbSubmitHtml(code){
  if(!hbSubmitAllowed()||!/^[a-zA-Z0-9_-]{1,65}$/.test(code))return '';
  const t=secText;
- return '<details class="card" style="padding:12px;margin:16px 0" data-topic="'+esc(code)+'"><summary style="cursor:pointer;color:#8E2424;font-weight:700">'+t('提交照片或视频','Submit a photo or video')+'</summary>'+
+ return '<details class="card" style="display:none;padding:12px;margin:16px 0" data-topic="'+esc(code)+'"><summary style="cursor:pointer;color:#8E2424;font-weight:700">'+t('提交照片或视频','Submit a photo or video')+'</summary>'+
  '<p class="note">'+t('仅老板可查看。不会自动发布。请避开顾客、个人资料及机密配方。每份最多 40 MB。','Only the owner can review. Nothing is published automatically. Avoid customers, personal details and secret recipes. Up to 40 MB each.')+'</p>'+
  [['image/*',' capture="environment"',t('拍照','Take photo')],['video/*',' capture="environment"',t('录像','Record video')],['image/*,video/*','',t('从相册选择','Choose from gallery')]].map(([type,attr,label])=>'<button class="btn ghost" style="margin:4px 0" onclick="this.nextElementSibling.click()">'+label+'</button><input hidden type="file" accept="'+type+'"'+attr+' onchange="hbSelect(this)">').join('')+
  '<div data-preview></div><div class="note" role="status"></div></details>';
@@ -2181,11 +2242,12 @@ function hbSelect(input){
   const lock=v=>box.querySelectorAll('button,input').forEach(b=>b.disabled=v);
   lock(true);msg.textContent=t('正在上传，请保持页面开启…','Uploading. Keep this page open…');
   try{
+   if(await hbLocked(topic)){hbClosed(box);return;}
    const body=image?await shrink(file):file;
    if(!body||tabSession!==session||!hbSubmitAllowed()||!box.isConnected)throw Error();
    const path='inbox/'+me.id+'_'+topic+'_'+crypto.randomUUID()+'.'+ext;
    const {error}=await hbStore().upload(path,body,{contentType:body.type,upsert:false,cacheControl:'0'});
-   if(error)throw error;
+   if(error){if(await hbLocked(topic)){hbClosed(box);return;}throw error;}
    preview.replaceChildren();msg.textContent=t('已私下提交给老板。','Sent privately to the owner.');
   }catch(e){msg.textContent=t('上传失败。请检查网络或改用 JPG / MP4 重试。','Upload failed. Check your connection or try JPG / MP4.');}
   finally{lock(false);}
@@ -2221,6 +2283,7 @@ async function hbInbox(offset=0){
      const media=document.createElement(ext==='jpg'?'img':'video'),a=document.createElement('a');
      media.controls=true;media.playsInline=true;media.style.cssText='width:100%;max-height:400px;object-fit:contain;margin:10px 0';media.src=view.data.signedUrl;
      a.href=download.data.signedUrl;a.textContent=t('下载原件','Download submission');a.rel='noreferrer';a.target='_blank';holder.replaceChildren(media,a);
+     await hbReviewLock(holder,code,tx2(title)[0],current);
     }catch(e){holder.textContent=t('请收起后重新打开','Close and reopen to retry');}
    };
   }
@@ -2287,6 +2350,7 @@ async function rdShow(){
   if (!RD || RD.ch!==c.code || RD.i!==i) return;
   bkRemember(c,i);
   b.innerHTML = bar + cardHtml(code) + (c.book==='sop'?hbSubmitHtml(code):'') + `<div class="bkNav"><button class="btn" style="flex:1;background:#fff;color:#2A211D;border:1px solid #d9d0c2;${i===0?'visibility:hidden':''}" onclick="rdGo(-1)">‹ ${bkText('prev')}</button><button class="btn" style="flex:1" onclick="rdGo(1)">${bkText(i===n-1?'finish':'next')} ›</button></div>`;
+  hbCheckPage(b.querySelector('[data-topic]'));
   b.querySelectorAll('button[onclick^="markRead"]').forEach(x=>x.remove());
   if (!own) markRead(code, true);
 }
