@@ -388,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v61';
+const APP_VERSION   = 'hr-v62';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1099,7 +1099,7 @@ async function renderGrow(fresh){
 function paintGrow(el){
   el.dataset.language=lang;
   const zh = lang==='zh';
-  let h = '';
+  let h = me.role==='owner' ? `<button class="btn" style="margin:4px 0 12px;min-height:52px;font-size:17px" onclick="examViewAll()">👁 ${zh?'看全部笔试题目':'Read all exam questions'}</button>` : '';
   const mine = G.team.find(s=>s.id===me.id);
   if (mine && mine.position_code) {
     const p = G.pos.find(x=>x.code===mine.position_code), nx = nextPos(mine.position_code);
@@ -1128,9 +1128,6 @@ function paintGrow(el){
     if (me.role==='owner') h += `<div class="sec">🪜 ${zh?'职级与薪级表':'Ladder & pay bands'}</div><div class="card" style="padding:6px 10px"><table class="bal"><tr><th>${zh?'职位':'Position'}</th><th>${zh?'薪级 1 – 5 (RM)':'Grade 1 – 5 (RM)'}</th><th>${zh?'考核':'Review'}</th></tr>` +
       G.pos.map(p=>`<tr><td><b>${esc(zh?p.name_zh:p.name_en)}</b></td><td>${+p.base?`${(+p.base).toLocaleString()} – ${(+p.base+4*p.step).toLocaleString()}`:'–'}</td><td>${p.eval_months}${zh?' 个月':' mo'}</td></tr>`).join('') + `</table></div>`;
   }
-  if (me.role==='owner') { const ms = Object.values(G.ex||{}).find(a=>a?.some(x=>x.kind==='mc')) || [];
-    const l = ms.filter(x=>x.kind==='mc').sort((a,b)=>(mcPos(a)?.seq||0)-(mcPos(b)?.seq||0));
-    if (l.length) h += `<div class="sec">👁 ${zh?'全部笔试题目（只有老板看得到）':'All exam questions (owner only)'}</div>` + l.map(x=>`<div class="card" style="padding:12px 14px;margin:6px 0;cursor:pointer" role="button" tabindex="0" onclick="examView('${x.paper}')"><div class="split"><span><b>${esc(zh?x.title.zh:x.title.en)}</b><div class="sub">${esc(posName(mcPos(x)?.code))} · ${zh?'合格':'pass'} ${x.pass}</div></span><span>›</span></div></div>`).join(''); }
   if (!h) h = `<div class="empty"><div>🌱</div>${zh?'还没有设定职位':'No position set yet'}</div>`;
   el.innerHTML = h;
 }
@@ -1219,22 +1216,32 @@ function mcCards(sid, pc, mine){
 }
 /* ---- owner only: read every question of an exam, with the answer and the page it comes from ---- */
 let XV = null;
-async function examView(paper){
+async function examViewAll(){   // owner only: the list of every written exam
+  if (me.role!=='owner') return;
+  const zh = lang==='zh'; XV = null; guideScroll = null; RD = null;
+  const p = clPage(); p.innerHTML = pageShell('closeCard()', zh?'全部笔试题目':'All exam questions'); p.scrollTop = 0; $('cardBody').innerHTML = '<div class="note">…</div>';
+  const [a, b] = await Promise.all([sb.from('exam_papers').select('*').eq('kind','mc').eq('active', true).order('sort'), sb.from('exam_questions').select('paper').eq('active', true)]);
+  if (!$('cardBody') || XV) return;
+  if (a.error || b.error) { $('cardBody').textContent = errMsg(a.error||b.error); return; }
+  const grp = [[zh?'大堂':'Front of house', a.data.filter(x=>(mcPos(x)?.seq||0)<10)], [zh?'厨房':'Kitchen', a.data.filter(x=>(mcPos(x)?.seq||0)>=10)]];
+  $('cardBody').innerHTML = `<div class="note">${zh?'只有老板看得到。点一个考试，看全部题目和答案。':'Only the owner sees this. Tap an exam to read every question and answer.'}</div>` + grp.map(([n,l])=>l.length?`<div class="sec">${n}</div>`+l.map(x=>`<div class="card" style="padding:14px;margin:8px 0;cursor:pointer" role="button" tabindex="0" onclick="examView('${x.code}',1)"><div class="split"><span><b style="font-size:16px">${esc(zh?x.title.zh:x.title.en)}</b><div class="sub">${esc(posName(mcPos(x)?.code))} · ${b.data.filter(q=>q.paper===x.code).length} ${zh?'题':'questions'} · ${zh?'合格':'pass'} ${x.pass}</div></span><span>›</span></div></div>`).join(''):'').join('');
+}
+async function examView(paper, all){
   if (me.role!=='owner') return;
   const zh = lang==='zh';
   try { const [a, b] = await Promise.all([sb.from('exam_papers').select('*').eq('code', paper).single(), sb.from('exam_questions').select('*').eq('paper', paper).eq('active', true).order('sort')]);
-    if (a.error) throw a.error; if (b.error) throw b.error; XV = {p:a.data, qs:b.data}; if (DU && !DU.cards) DU.cards = [];
+    if (a.error) throw a.error; if (b.error) throw b.error; XV = {p:a.data, qs:b.data, all}; if (DU && !DU.cards) DU.cards = [];
     closeSheet(); setTimeout(()=>{ guideScroll = null; RD = null; clPage(); examViewPaint(); }, 60);
   } catch(e){ toast(errMsg(e), 4000); }
 }
 function examViewPaint(){
   const zh = lang==='zh', p = $('cardPage'); if (!p || !XV) return;
   const T = o => { const [a,b] = tx2(o); return `${esc(a)}${b&&b!==a?`<div class="sub" style="font-weight:400">${esc(b)}</div>`:''}`; };
-  p.innerHTML = pageShell('closeCard()', esc(zh?XV.p.title.zh:XV.p.title.en)); p.scrollTop = 0;
+  p.innerHTML = pageShell(XV.all?'examViewAll()':'closeCard()', esc(zh?XV.p.title.zh:XV.p.title.en)); p.scrollTop = 0;
   $('cardBody').innerHTML = `<div class="note">${zh?`共 ${XV.qs.length} 题，每次考抽 ${Math.min(XV.p.draw,XV.qs.length)} 题，合格 ${XV.p.pass}。考试时题目和答案的顺序会打乱。`:`${XV.qs.length} questions, ${Math.min(XV.p.draw,XV.qs.length)} per try, pass ${XV.p.pass}. Questions and answers are shuffled in the exam.`}</div><div style="margin:10px 0">${bkPicker('examViewPaint()')}</div>` +
     XV.qs.map((q,i)=>`<div class="card" style="padding:12px 14px"><div style="font-weight:700;font-size:16px">${i+1}. ${T(q.q)}</div>
       ${q.opts.map((o,j)=>`<div style="display:flex;gap:8px;margin-top:8px;padding:7px 9px;border-radius:9px;${j?'':'background:#E6F3EA;font-weight:700'}"><span style="flex:none;width:18px;color:#2e7d32">${j?'':'✓'}</span><span>${T(o)}</span></div>`).join('')}
-      ${DU?.cards?.some(c=>c.code===q.src)?`<button class="small-btn" style="margin-top:10px;min-height:40px" onclick="openCard('${esc(q.src)}')">📖 ${zh?'来自':'From'} ${esc(q.src)} ›</button>`:`<div class="sub" style="margin-top:8px">📖 ${esc(q.src)}</div>`}</div>`).join('');
+      ${DU?.cards?.some(c=>c.code===q.src)?`<button class="small-btn" style="margin-top:10px;min-height:40px" onclick="XV.y=$('cardPage').scrollTop;XV.at=1;openCard('${esc(q.src)}')">📖 ${zh?'来自':'From'} ${esc(q.src)} ›</button>`:`<div class="sub" style="margin-top:8px">📖 ${esc(q.src)}</div>`}</div>`).join('');
 }
 async function examOpen(sid, paper, b){
   const zh = lang==='zh'; if (b) b.disabled = true;
@@ -2536,8 +2543,8 @@ async function cardContent(code){
   c.content = data.content; try { localStorage.setItem(key, JSON.stringify(c.content)); } catch(e){}
   return c.content;
 }
-function closeCard(){ if(guideScroll!==null)return backToGuide(); RD = null; const p = $('cardPage'); if (p) { p.remove(); if (history.state?.card) history.back(); } }
-window.addEventListener('popstate', () => { guideScroll=null; RD = null; const p = $('cardPage'); if (p) p.remove(); });
+function closeCard(){ if (XV?.at) { const y = XV.y; XV.at = 0; RD = null; examViewPaint(); $('cardPage').scrollTop = y; return; } if(guideScroll!==null)return backToGuide(); RD = null; const p = $('cardPage'); if (p) { p.remove(); if (history.state?.card) history.back(); } }
+window.addEventListener('popstate', () => { guideScroll=null; RD = null; XV = null; const p = $('cardPage'); if (p) p.remove(); });
 function setCardLang(code, l){ if (RD) return rdShow(); const b = $('cardBody'); if (b) b.innerHTML = cardHtml(code); }
 async function markRead(code, quiet){
   const c = DU.cards.find(x=>x.code===code); if (!c) return;
