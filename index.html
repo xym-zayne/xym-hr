@@ -388,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v58';
+const APP_VERSION   = 'hr-v59';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1063,14 +1063,14 @@ function progress(sid, pc){ const ms = modsFor(pc); const done = ms.filter(m=>G.
 function bar(done, total, col){ const pct = total ? Math.round(done*100/total) : 0;
   return `<div style="background:var(--line);border-radius:6px;height:8px;overflow:hidden;margin:6px 0 2px"><div style="width:${pct}%;height:100%;background:${col||'var(--green)'}"></div></div><div class="sub">${done}/${total} ${lang==='zh'?'完成':'done'}</div>`; }
 function gradeDots(g){ return [1,2,3,4,5].map(i=>`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;background:${i<=g?'#F2B53C':'rgba(255,255,255,.25)'}"></span>`).join(''); }
-function modList(sid, pc, canTick){
+function modList(sid, pc){   // no tick outside: an item is done when its marking sheet (and exam, if it has one) is passed
   const zh = lang==='zh';
-  return modsFor(pc).map(m=>{ const t = G.tr.find(x=>x.staff_id===sid && x.module_code===m.code);
-    const last = markOf(sid, m.code), mine = canTick && !viewOnly && (me.role==='owner' || !/^老板/.test(m.sign_by||''));
-    return `<div class="item" style="margin:6px 0">
-      <input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ${t?'checked':''} ${mine?'':'disabled'} onchange="tickModule('${sid}','${m.code}',this.checked)">
-      <div style="flex:1;cursor:pointer" role="button" tabindex="0" onclick="openMark('${sid}','${m.code}')"><b>${modNo(m)}</b> ${esc(zh?m.title_zh:m.title_en)}${last?` <b style="color:${last.last_passed?'var(--green)':'var(--red2)'}">${last.last_score}</b>`:''}
-        <div class="k">${t ? `✓ ${fmtDay(t.passed_on)}` : esc((h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')) + (m.sign_by?` · ${zh?'签核':'sign-off'}: ${(b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' '))}`:''))}</div></div><span class="k">›</span></div>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
+  return modsFor(pc).map(m=>{ const t = G.tr.find(x=>x.staff_id===sid && x.module_code===m.code), last = markOf(sid, m.code);
+    const badge = t ? `<b style="color:var(--green)">✓ ${zh?'合格':'Passed'}</b>` : last ? `<b style="color:${last.last_passed?'#B7791F':'var(--red2)'}">${last.last_score}</b>` : `<span class="k">${zh?'未评':'Not marked'}</span>`;
+    const how = (h=>zh?h[0]:(h[1]||h[0]))((m.how||'').split(' / ')), by = m.sign_by ? (b=>zh?b[0]:(b[1]||b[0]))(m.sign_by.split(' ')) : '';
+    return `<div class="item" style="margin:6px 0;cursor:pointer" role="button" tabindex="0" onclick="openMark('${sid}','${m.code}')">
+      <div style="flex:1"><b>${modNo(m)}</b> ${esc(zh?m.title_zh:m.title_en)}
+        <div class="k">${t ? fmtDay(t.passed_on) : last?.last_passed ? (zh?'实做合格，还要笔试合格':'Practical passed, the written exam is still needed') : esc(how + (by?` · ${zh?'评分':'marked by'}: ${by}`:''))}</div></div><span style="white-space:nowrap">${badge} <span class="k">›</span></span></div>`; }).join('') || `<div class="note">${zh?'这一级没有新课程':'No new modules at this level'}</div>`;
 }
 function warmMarks(){ if (!DEMO && G && ['owner','supervisor'].includes(me?.role)) for (const s of G.team) loadMarks(s.id).catch(()=>{}); }
 function startGrow(){ if (!growP) { const p = growP = loadGrow(); const end = ()=>{ if (growP===p) growP = null; }; p.then(end, end); } return growP; }
@@ -1096,12 +1096,12 @@ function paintGrow(el){
     const review = mine.position_since ? addMonths(mine.position_since, p.eval_months) : null;
     h += `<div class="card hero"><div class="sub">${zh?'我的职位':'My position'}</div>
       <div style="font-size:26px;font-weight:800">${esc(posName(mine.position_code))}</div>
-      <div style="margin:4px 0 2px">${gradeDots(mine.grade)} <span class="sub">${zh?'级别':'Grade'} ${mine.grade}/5</span></div>
+      <div style="margin:4px 0 2px">${gradeDots(mine.grade)} <span class="sub">${zh?'薪级':'Grade'} ${mine.grade}/5</span></div>
       <div class="tiles">${review?`<div class="tile"><b>${fmtDay(review).split(' ·')[0]}</b><span>${zh?'下次考核':'Next review'}</span></div>`:''}
         <div class="tile"><b>${d}/${t}</b><span>${zh?'这级课程':'This level training'}</span></div></div></div>
       ${(()=>{ const r = G.revs?.find(x=>x.staff_id===mine.id && x.period===curPeriod());
-        return r ? `<div class="card" style="cursor:pointer" onclick="openReview('${mine.id}')"><div class="split"><b>📝 ${r.period} ${zh?(r.status==='done'?'考核结果':'考核：请自评'):(r.status==='done'?'review result':'review: self-score')}</b><span class="sub">›</span></div>${r.status==='done'?`<div class="sub">${r.total} ${zh?'分':'pts'} · ${zh?'级别':'grade'} ${r.grade_before}→${r.grade_after}</div>`:''}</div>` : ''; })()}
-      <div class="sec">📚 ${zh?'这一级要学的':'Training for this level'}</div>${bar(d,t)}${modList(mine.id, mine.position_code, false)}${mcCards(mine.id, mine.position_code, true)}`;
+        return r ? `<div class="card" style="cursor:pointer" onclick="openReview('${mine.id}')"><div class="split"><b>📝 ${r.period} ${zh?(r.status==='done'?'考核结果':'考核：请自评'):(r.status==='done'?'review result':'review: self-score')}</b><span class="sub">›</span></div>${r.status==='done'?`<div class="sub">${r.total} ${zh?'分':'pts'} · ${zh?'薪级':'grade'} ${r.grade_before}→${r.grade_after}</div>`:''}</div>` : ''; })()}
+      <div class="sec">📚 ${zh?'这一级要学的 · 点进去看标准':'Training for this level · tap to see what is checked'}</div>${bar(d,t)}${modList(mine.id, mine.position_code)}${mcCards(mine.id, mine.position_code, true)}`;
     if (nx) {   /* one level at a time: the next list opens only after promotion */
       h += `<div class="note">🔒 ${zh?'完成这一级，才会打开下一级：':'Finish this level to open the next one: '}${esc(zh?nx.name_zh:nx.name_en)}</div>`; }
   }
@@ -1111,10 +1111,10 @@ function paintGrow(el){
       const p = G.pos.find(x=>x.code===s.position_code);
       return `<div class="card" style="cursor:pointer" onclick="openGrowStaff('${s.id}')"><div class="split">
         <div><b style="font-size:16px"><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</b>
-          <div class="sub">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5${me.role==='owner'&&p&&+p.base?` · RM${(+p.base+(s.grade-1)*p.step).toLocaleString()}`:''}</div></div>
+          <div class="sub">${esc(posName(s.position_code))} · ${zh?'薪级':'grade'} ${s.grade}/5${me.role==='owner'&&p&&+p.base?` · RM${(+p.base+(s.grade-1)*p.step).toLocaleString()}`:''}</div></div>
         <span class="sub">›</span></div>${bar(d,t)}${reviewLine(s.id)}
         <button class="small-btn" style="margin-top:8px" onclick="event.stopPropagation();openReview('${s.id}')">📝 ${zh?'考核':'Review'}</button></div>`; }).join('');
-    if (me.role==='owner') h += `<div class="sec">🪜 ${zh?'职级与薪级表':'Ladder & pay bands'}</div><div class="card" style="padding:6px 10px"><table class="bal"><tr><th>${zh?'职位':'Position'}</th><th>${zh?'级别 1 – 5 (RM)':'Grade 1 – 5 (RM)'}</th><th>${zh?'考核':'Review'}</th></tr>` +
+    if (me.role==='owner') h += `<div class="sec">🪜 ${zh?'职级与薪级表':'Ladder & pay bands'}</div><div class="card" style="padding:6px 10px"><table class="bal"><tr><th>${zh?'职位':'Position'}</th><th>${zh?'薪级 1 – 5 (RM)':'Grade 1 – 5 (RM)'}</th><th>${zh?'考核':'Review'}</th></tr>` +
       G.pos.map(p=>`<tr><td><b>${esc(zh?p.name_zh:p.name_en)}</b></td><td>${+p.base?`${(+p.base).toLocaleString()} – ${(+p.base+4*p.step).toLocaleString()}`:'–'}</td><td>${p.eval_months}${zh?' 个月':' mo'}</td></tr>`).join('') + `</table></div>`;
   }
   if (!h) h = `<div class="empty"><div>🌱</div>${zh?'还没有设定职位':'No position set yet'}</div>`;
@@ -1125,16 +1125,21 @@ async function openGrowStaff(sid){
   const zh = lang==='zh', s = G.team.find(x=>x.id===sid), owner = me.role==='owner';
   const nx = s.position_code && nextPos(s.position_code);
   sheet(`<h3><span class="dot" style="background:${staffColor[s.id]||'#999'}"></span>${esc(s.nickname||s.name)}</h3>
-    ${owner ? `<div class="card">
-      <label class="field"><span>${zh?'职位':'Position'}</span><select id="gPos">${G.pos.map(p=>`<option value="${p.code}" ${p.code===s.position_code?'selected':''}>${esc(zh?p.name_zh:p.name_en)}${+p.base?` · RM${(+p.base).toLocaleString()}–${(+p.base+4*p.step).toLocaleString()}`:''}</option>`).join('')}</select></label>
-      <label class="field"><span>${zh?'级别 (1–5)':'Grade (1–5)'}</span><select id="gGr">${[1,2,3,4,5].map(g=>`<option ${g===s.grade?'selected':''}>${g}</option>`).join('')}</select></label>
+    ${owner ? `<details class="card"><summary style="cursor:pointer;min-height:32px"><b>⚙️ ${esc(posName(s.position_code))}</b> <span class="sub">· ${zh?'薪级':'pay grade'} ${s.grade}/5 · ${zh?'点这里更改':'tap to change'}</span></summary>
+      <label class="field"><span>${zh?'职位':'Position'}</span><select id="gPos" onchange="growPosPick('${s.id}')">${G.pos.map(p=>`<option value="${p.code}" ${p.code===s.position_code?'selected':''}>${esc(zh?p.name_zh:p.name_en)}${+p.base?` · RM${(+p.base).toLocaleString()}–${(+p.base+4*p.step).toLocaleString()}`:''}</option>`).join('')}</select></label>
+      <label class="field"><span>${zh?'薪级 (1–5)':'Grade (1–5)'}</span><select id="gGr">${[1,2,3,4,5].map(g=>`<option ${g===s.grade?'selected':''}>${g}</option>`).join('')}</select><span class="sub">${zh?'同一个职位里的 5 个加薪级数。每次考核 80 分以上，自动升 1 级。':'5 pay steps inside one position. A review of 80 or more moves it up by 1.'}</span></label>
       <label class="field"><span>${zh?'这个职位开始日期':'In this position since'}</span><input type="date" id="gSince" value="${s.position_since||''}"></label>
-      <button class="btn" onclick="saveGrowStaff('${s.id}')">${t('rSave')}</button></div>`
-    : `<div class="note">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5</div>`}
-    <div class="sec">📚 ${esc(posName(s.position_code))}</div>${s.position_code?modList(s.id, s.position_code, true):''}
+      <button class="btn" onclick="saveGrowStaff('${s.id}')">${t('rSave')}</button></details><div class="note" id="gHint" hidden></div>`
+    : `<div class="note">${esc(posName(s.position_code))} · ${zh?'薪级':'grade'} ${s.grade}/5</div>`}
+    <div id="gList"><div class="sec">📚 ${zh?'实做 · 点进去评分':'Practical · tap an item to mark it'}</div>${s.position_code?modList(s.id, s.position_code):''}
     ${mcCards(s.id, s.position_code, false)}
-    ${nx?`<div class="note">🔒 ${zh?'下一级（升级后才打开）：':'Next level (opens after promotion): '}${esc(zh?nx.name_zh:nx.name_en)}</div>`:''}
+    ${nx?`<div class="note">🔒 ${zh?'下一级（升级后才打开）：':'Next level (opens after promotion): '}${esc(zh?nx.name_zh:nx.name_en)}</div>`:''}</div>
     <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
+}
+function growPosPick(sid){   // the list below belongs to the saved position, so it hides until the new one is saved
+  const zh = lang==='zh', pc = $('gPos').value, same = pc === G.team.find(x=>x.id===sid).position_code;
+  $('gList').hidden = !same; $('gHint').hidden = same;
+  $('gHint').textContent = zh ? `👆 按「保存」，就会换成「${posName(pc)}」的项目和考试` : `👆 Press Save to see the items and exams for ${posName(pc)}`;
 }
 /* ---- marking sheet: small points per training item (29 Exams.sql: exam_papers kind 'action') ---- */
 let MK = null;
@@ -1175,22 +1180,14 @@ async function saveMark(){
   if (MK.busy || markSum().left) return; MK.busy = true; $('mkSave').disabled = true;
   const zh = lang==='zh', sid = MK.sid;
   try { const {data, error} = await sb.rpc('exam_action_save', {p_staff:sid, p_paper:MK.paper, p_done:MK.items.filter(i=>MK.v[i.id]===1).map(i=>i.id), p_note:(MK.note||'').trim()||null}); if (error) throw error;
-    toast(data.passed ? (zh?`✓ ${data.score} 分，合格。达到标准就打勾。`:`✓ ${data.score}, passed. Tick the item once the standard is met.`) : (zh?`${data.score} 分，还没合格`:`${data.score}, not passed yet`), 5000);
-    await loadMarks(sid); await openGrowStaff(sid);
+    toast(data.passed ? (data.done===false ? (zh?`✓ ${data.score} 分，实做合格。还要笔试合格才算完成。`:`✓ ${data.score}, practical passed. The written exam is still needed.`) : (zh?`✓ ${data.score} 分，合格，已完成`:`✓ ${data.score}, passed and done`)) : (zh?`${data.score} 分，还没合格`:`${data.score}, not passed yet`), 5000);
+    await loadMarks(sid); { const {data:tr} = await sb.from('staff_training').select('*'); if (tr) G.tr = tr; } await openGrowStaff(sid); paintGrow($('growBody'));
   } catch(e){ MK.busy = false; $('mkSave').disabled = false; toast(errMsg(e), 4000); }
-}
-async function tickModule(sid, code, on){
-  try {
-    if (DEMO) { if (on) G.tr.push({staff_id:sid, module_code:code, passed_on:todayISO()}); else G.tr = G.tr.filter(x=>!(x.staff_id===sid&&x.module_code===code)); }
-    else if (on) { const {error} = await sb.from('staff_training').upsert({staff_id:sid, module_code:code, passed_on:todayISO()}); if (error) throw error; G.tr.push({staff_id:sid, module_code:code, passed_on:todayISO()}); }
-    else { const {error} = await sb.from('staff_training').delete().eq('staff_id',sid).eq('module_code',code); if (error) throw error; G.tr = G.tr.filter(x=>!(x.staff_id===sid&&x.module_code===code)); }
-    toast(on ? '✓' : '–'); renderGrow(true);
-  } catch(e){ toast(errMsg(e), 4000); }
 }
 async function saveGrowStaff(sid){
   const r = {position_code:$('gPos').value, grade:+$('gGr').value, position_since:$('gSince').value||null};
   try { if (!DEMO) { const {error} = await sb.from('staff').update(r).eq('id', sid); if (error) throw error; }
-        Object.assign(G.team.find(x=>x.id===sid), r); closeSheet(); toast('✓'); renderGrow(true); }
+        Object.assign(G.team.find(x=>x.id===sid), r); toast('✓'); renderGrow(true); openGrowStaff(sid); }
   catch(e){ toast(errMsg(e), 4000); }
 }
 /* ---- multiple-choice exam (29 Exams.sql: exam_papers kind 'mc'). The app never reads the answers: open, start and submit are database functions ---- */
@@ -1200,7 +1197,7 @@ const mcLast = x => { const zh = lang==='zh'; return x.tries ? `<b style="color:
 function mcCards(sid, pc, mine){
   const zh = lang==='zh', list = mcFor(sid, pc); if (!list.length) return '';
   const can = !mine && !viewOnly && sid!==me.id;
-  return `<div class="sec">📝 ${zh?'考试':'Exams'}</div>` + list.map(x=>{
+  return `<div class="sec">📝 ${zh?'笔试 · 用自己手机答题':'Written exam · answered on their own phone'}</div>` + list.map(x=>{
     const btn = mine ? (x.live ? `<button class="btn green" style="margin-top:10px" onclick="examStart('${x.paper}')">${x.live==='started'?(zh?'继续考试':'Continue the exam'):(zh?'开始考试':'Start the exam')}</button>` : '')
       : can ? (x.live ? `<div class="sub" style="margin-top:6px">⏳ ${x.live==='started'?(zh?'正在考':'Taking it now'):(zh?'已开，等他用自己的手机考':'Open. They can start on their own phone')}</div><button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examCancel('${sid}','${x.paper}','${x.live}',this)">✕ ${zh?'取消这次考试':'Cancel this exam'}</button>` : `<button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examOpen('${sid}','${x.paper}',this)">${zh?(x.tries?'再开一次':'开考'):(x.tries?'Open again':'Open the exam')}</button>`) : '';
     return `<div class="card"><b>${esc(zh?x.title.zh:x.title.en)}</b><div class="sub">${mcLast(x)} · ${zh?'合格':'Pass'} ${x.pass}</div>${btn}</div>`; }).join('');
@@ -1275,7 +1272,7 @@ const curPeriod = () => { const d = parse(todayISO()); return `${d.getFullYear()
 const formOf = s => ['SUP','SSUP','AM','MGR','SM'].includes(s.position_code) ? 'lead' : 'crew';
 function reviewLine(sid){
   const zh = lang==='zh', r = G.revs?.find(x=>x.staff_id===sid && x.period===curPeriod()), last = G.revs?.find(x=>x.staff_id===sid && x.status==='done');
-  let t = r ? (r.status==='done' ? `✅ ${r.period} ${zh?'考核':'review'} ${r.total} ${zh?'分':'pts'} · ${zh?'级别':'grade'} ${r.grade_before}→${r.grade_after}` : `📝 ${r.period} ${zh?'考核进行中':'review open'}`)
+  let t = r ? (r.status==='done' ? `✅ ${r.period} ${zh?'考核':'review'} ${r.total} ${zh?'分':'pts'} · ${zh?'薪级':'grade'} ${r.grade_before}→${r.grade_after}` : `📝 ${r.period} ${zh?'考核进行中':'review open'}`)
             : `📝 ${curPeriod()} ${zh?'还没开始考核':'review not started'}`;
   if (!r && last) t += ` · ${zh?'上次':'last'} ${last.total}`;
   return `<div class="sub" style="margin-top:6px">${t}</div>`;
@@ -1309,11 +1306,11 @@ async function openReview(sid){
   const done = r.status==='done';
   sheet(`<h3>📝 ${esc(s.nickname||s.name)} · ${r.period}</h3>
     <div class="note">${zh?'1 不合格 · 2 差一点 · 3 标准 · 4 好 · 5 模范':'1 below · 2 nearly · 3 standard · 4 good · 5 role model'}${self?(zh?'（自评只作讨论，表现部分看数据）':' (self-scores are for discussion)'):''}</div>
-    ${done?`<div class="card hero"><div class="sub">${zh?'总分':'Total'}</div><div class="big">${r.total}</div><div class="sub">${zh?'级别':'Grade'} ${r.grade_before} → ${r.grade_after}${r.comment?' · '+esc(r.comment):''}</div></div>`:
+    ${done?`<div class="card hero"><div class="sub">${zh?'总分':'Total'}</div><div class="big">${r.total}</div><div class="sub">${zh?'薪级':'Grade'} ${r.grade_before} → ${r.grade_after}${r.comment?' · '+esc(r.comment):''}</div></div>`:
       `${block('perf', zh?'📊 表现（看数据）':'📊 Performance')}${block('company', zh?'🏪 公司整体':'🏪 Company')}${block('culture', zh?'❤️ 文化 / 价值观':'❤️ Culture')}
        ${!self?`<div class="count">${zh?'目前总分':'Current total'}：<b id="rvTot">${total??'–'}</b> / 100</div>`:''}
        ${owner&&!self?`<label class="field"><span>${zh?'评语':'Comment'}</span><textarea id="rvCm" rows="2"></textarea></label>
-         <button class="btn green" onclick="finishRev(${r.id},'${sid}')">✅ ${zh?'完成考核（自动调整级别）':'Finish (grade changes automatically)'}</button>`:''}`}
+         <button class="btn green" onclick="finishRev(${r.id},'${sid}')">✅ ${zh?'完成考核（自动调整薪级）':'Finish (grade changes automatically)'}</button>`:''}`}
     <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
 }
 async function setScore(rid, item, n){
@@ -1325,9 +1322,9 @@ async function setScore(rid, item, n){
 }
 async function finishRev(rid, sid){
   const zh = lang==='zh';
-  if (!confirm(zh?'完成后分数不能再改，级别会自动调整。确定？':'Scores lock and the grade changes. Continue?')) return;
+  if (!confirm(zh?'完成后分数不能再改，薪级会自动调整。确定？':'Scores lock and the grade changes. Continue?')) return;
   try { const {data,error} = await sb.rpc('finish_review',{p_review:rid, p_comment:$('rvCm').value.trim()||null}); if (error) throw error;
-    const x = data[0]; closeSheet(); toast(zh?`✓ ${x.total} 分 · 级别 ${x.grade_before} → ${x.grade_after}`:`✓ ${x.total} pts · grade ${x.grade_before} → ${x.grade_after}`, 6000); renderGrow();
+    const x = data[0]; closeSheet(); toast(zh?`✓ ${x.total} 分 · 薪级 ${x.grade_before} → ${x.grade_after}`:`✓ ${x.total} pts · grade ${x.grade_before} → ${x.grade_after}`, 6000); renderGrow();
   } catch(e){ toast(errMsg(e), 5000); }
 }
 
