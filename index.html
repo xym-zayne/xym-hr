@@ -388,7 +388,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v62';
+const APP_VERSION   = 'hr-v63';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -2510,11 +2510,34 @@ async function toggleUnlock(code){
     UL.ul = on ? UL.ul.filter(x=>x!==code) : UL.ul.concat(code); paintUnlocks(); } catch(e){ toast(errMsg(e)); }
 }
 const cardLangGet=()=>[bkGet('xymhr_lang_'+me.id),me.card_lang,bkGet('xymhr_cardlang')].find(x=>['zh','my','bn','ta'].includes(x))||'zh';
+// Temporary illustrations follow the five HB1-04 v3 steps. Published photos take priority.
+function hygieneExample(step,i){
+  const name = ['uniform','hair','nails','jewellery','washing'][i];
+  if(!name || step.photo || step.media) return '';
+  const label = tx2({zh:'示意图 · 点击放大',en:'Illustration · Tap to enlarge',my:'သရုပ်ဖော်ပုံ · ချဲ့ကြည့်ရန် နှိပ်ပါ',bn:'উদাহরণ ছবি · বড় করতে চাপুন',ta:'விளக்கப்படம் · பெரிதாக்கத் தட்டவும்'})[0];
+  const caption = [...new Set(tx2(step).filter(Boolean))].join(' · ');
+  return '<button type="button" onclick="zoomHygiene(this)" style="display:block;width:100%;padding:0 0 6px;margin:8px 0;border:1px solid #e8dcca;border-radius:12px;overflow:hidden;background:#fffbf3;color:#862828;cursor:zoom-in;font-size:13px"><img loading="lazy" width="960" height="640" style="display:block;width:100%;height:auto;margin-bottom:6px" src="hygiene-'+name+'.jpg" alt="'+esc(caption)+'">'+esc(label)+'</button>';
+}
+function zoomHygiene(btn){
+  const img = btn.querySelector('img'), d = document.createElement('dialog');
+  d.style.cssText='border:0;border-radius:14px;padding:0;width:min(96vw,960px);max-width:96vw;max-height:94dvh;background:#fffaf1;color:#392c22';
+  d.setAttribute('aria-label',img.alt);
+  d.innerHTML='<div style="display:flex;align-items:center;padding:8px 12px;gap:8px"><strong style="flex:1"></strong><button type="button" aria-label="Close" style="width:44px;height:44px;border:0;border-radius:50%;background:#862828;color:white;font-size:26px;cursor:pointer">×</button></div>';
+  d.querySelector('strong').textContent=img.alt;
+  const full=img.cloneNode();
+  full.loading='eager';
+  full.style.cssText='display:block;width:100%;height:auto;max-height:74dvh;object-fit:contain';
+  d.append(full);
+  d.onclick=()=>d.close();
+  d.onclose=()=>d.remove();
+  document.body.append(d);
+  d.showModal();
+}
 function cardHtml(code){
   const c = DU.cards.find(x=>x.code===code); if (!c) return '';
   const cl = cardLangGet(), k = c.content, B = (o,sz) => {const [a,z]=tx2(o);return '<div class="bkText" style="font-size:'+(sz?21:17)+'px">'+esc(a)+(z?'<span class="bkEn">'+esc(z)+'</span>':'')+'</div>'};
   const H = key0 => { const key = k.kind==='rule' ? ({steps:'rules',std:'exp',bad:'brk'}[key0]||key0) : k.kind==='recipe' ? ({steps:'ing',std:'exp',bad:'brk'}[key0]||key0) : key0; return `<div class="sec" style="margin-top:14px">${CARD_LBL[cl][key]} · ${CARD_LBL.en[key]}</div>`; };
-  const list = a => a.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1;min-width:0">${B(s)}${mediaHtml(s,true)}</div></div>`).join('');
+  const list = a => a.map((s,i)=>`<div style="display:flex;gap:10px;margin:0 0 12px"><div style="flex:none;width:26px;height:26px;border-radius:50%;background:#c0392b;color:#fff;font-size:13px;display:grid;place-items:center;margin-top:2px">${i+1}</div><div style="flex:1;min-width:0">${B(s)}${mediaHtml(s,true)}${code==='HB1-04' && Number(c.version)===3 && a===k.steps ? hygieneExample(s,i) : ''}</div></div>`).join('');
   const done = (DU.reads||[]).some(r=>r.card_code===code && r.version===c.version);
   const row = DU.rows.find(r=>r.role_code===c.role_code && r.seq===c.seq);
   const clc = {'FOH-Supervisor:2':'CL-OPEN','FOH-Supervisor:3':'CL-WALK','FOH-Supervisor:12':'CL-WALK','FOH-Supervisor:17':'CL-CLOSE','BOH-HeadCook:4':'CL-WALK','FOH-Crew:14':'CL-CLOSE'}[c.role_code+':'+c.seq];
