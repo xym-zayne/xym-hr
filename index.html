@@ -374,7 +374,7 @@ const SUPABASE_URL  = 'https://udgftxpjhocqtmbrcjky.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_6mrkaGXMBmMv3Sz5V8umvw_gdMFgB7b';
 const VAPID_PUBLIC  = 'BGO3HFB4OjE3bVqfe0xItjo_QmD7E9D6QT9FfnbaZ6BHbqc2dPPaxB3UYCPNueRBoMvYHlcpJRfSpHhRNLeQn04';   // phone notifications (public key)   // publishable key (public, safe in the page)
 const LOGIN_DOMAIN  = 'xym-hr.app';   // staff log in as <code>@xym-hr.app (hidden from them)
-const APP_VERSION   = 'hr-v54';
+const APP_VERSION   = 'hr-v55';
 const MONTHS_BACK = 12, MONTHS_AHEAD = 10;
 /* ============================================================================================ */
 
@@ -1087,7 +1087,7 @@ function paintGrow(el){
         <div class="tile"><b>${d}/${t}</b><span>${zh?'这级课程':'This level training'}</span></div></div></div>
       ${(()=>{ const r = G.revs?.find(x=>x.staff_id===mine.id && x.period===curPeriod());
         return r ? `<div class="card" style="cursor:pointer" onclick="openReview('${mine.id}')"><div class="split"><b>📝 ${r.period} ${zh?(r.status==='done'?'考核结果':'考核：请自评'):(r.status==='done'?'review result':'review: self-score')}</b><span class="sub">›</span></div>${r.status==='done'?`<div class="sub">${r.total} ${zh?'分':'pts'} · ${zh?'级别':'grade'} ${r.grade_before}→${r.grade_after}</div>`:''}</div>` : ''; })()}
-      <div class="sec">📚 ${zh?'这一级要学的':'Training for this level'}</div>${bar(d,t)}${modList(mine.id, mine.position_code, false)}`;
+      <div class="sec">📚 ${zh?'这一级要学的':'Training for this level'}</div>${bar(d,t)}${modList(mine.id, mine.position_code, false)}${mcCards(mine.id, mine.position_code, true)}`;
     if (nx) {   /* one level at a time: the next list opens only after promotion */
       h += `<div class="note">🔒 ${zh?'完成这一级，才会打开下一级：':'Finish this level to open the next one: '}${esc(zh?nx.name_zh:nx.name_en)}</div>`; }
   }
@@ -1118,6 +1118,7 @@ async function openGrowStaff(sid){
       <button class="btn" onclick="saveGrowStaff('${s.id}')">${t('rSave')}</button></div>`
     : `<div class="note">${esc(posName(s.position_code))} · ${zh?'级别':'grade'} ${s.grade}/5</div>`}
     <div class="sec">📚 ${esc(posName(s.position_code))}</div>${s.position_code?modList(s.id, s.position_code, true):''}
+    ${mcCards(s.id, s.position_code, false)}
     ${nx?`<div class="note">🔒 ${zh?'下一级（升级后才打开）：':'Next level (opens after promotion): '}${esc(zh?nx.name_zh:nx.name_en)}</div>`:''}
     <button class="btn ghost" onclick="closeSheet()">${t('back')}</button>`);
 }
@@ -1177,6 +1178,67 @@ async function saveGrowStaff(sid){
   try { if (!DEMO) { const {error} = await sb.from('staff').update(r).eq('id', sid); if (error) throw error; }
         Object.assign(G.team.find(x=>x.id===sid), r); closeSheet(); toast('✓'); renderGrow(true); }
   catch(e){ toast(errMsg(e), 4000); }
+}
+/* ---- multiple-choice exam (29 Exams.sql: exam_papers kind 'mc'). The app never reads the answers: open, start and submit are database functions ---- */
+let XM = null;
+const mcFor = (sid, pc) => { const codes = pc ? modsFor(pc).map(m=>m.code) : []; return (G.ex?.[sid]||[]).filter(x=>x.kind==='mc' && (x.live || x.modules.some(c=>codes.includes(c)))); };
+const mcLast = x => { const zh = lang==='zh'; return x.tries ? `<b style="color:${x.last_passed?'var(--green)':'var(--red2)'}">${x.last_score}</b> · ${zh?(x.last_passed?'合格':'不合格'):(x.last_passed?'passed':'not passed')} · ${zh?`考了 ${x.tries} 次`:`${x.tries} ${x.tries===1?'try':'tries'}`}` : (zh?'还没考过':'Not taken yet'); };
+function mcCards(sid, pc, mine){
+  const zh = lang==='zh', list = mcFor(sid, pc); if (!list.length) return '';
+  const can = !mine && !viewOnly && sid!==me.id;
+  return `<div class="sec">📝 ${zh?'考试':'Exams'}</div>` + list.map(x=>{
+    const btn = mine ? (x.live ? `<button class="btn green" style="margin-top:10px" onclick="examStart('${x.paper}')">${x.live==='started'?(zh?'继续考试':'Continue the exam'):(zh?'开始考试':'Start the exam')}</button>` : '')
+      : can ? (x.live ? `<div class="sub" style="margin-top:6px">⏳ ${x.live==='started'?(zh?'正在考':'Taking it now'):(zh?'已开，等他用自己的手机考':'Open. They can start on their own phone')}</div>` : `<button class="small-btn" style="margin-top:8px;min-height:44px" onclick="examOpen('${sid}','${x.paper}',this)">${zh?(x.tries?'再开一次':'开考'):(x.tries?'Open again':'Open the exam')}</button>`) : '';
+    return `<div class="card"><b>${esc(zh?x.title.zh:x.title.en)}</b><div class="sub">${mcLast(x)} · ${zh?'合格':'Pass'} ${x.pass}</div>${btn}</div>`; }).join('');
+}
+async function examOpen(sid, paper, b){
+  const zh = lang==='zh'; if (b) b.disabled = true;
+  try { const {error} = await sb.rpc('exam_open', {p_staff:sid, p_paper:paper}); if (error) throw error;
+    await loadMarks(sid); await openGrowStaff(sid); toast(zh?'✓ 已开考。他可以在自己手机的「成长」开始':'✓ Open. They can start it in Growth on their own phone', 4000);
+  } catch(e){ if (b) b.disabled = false; toast(errMsg(e), 4000); }
+}
+const xmKey = () => 'xymhr_exam_'+me.id+'_'+XM.id;
+async function examStart(paper){
+  if (XM?.busy) return; XM = {busy:true};
+  try { const {data, error} = await sb.rpc('exam_start', {p_paper:paper}); if (error) throw error;
+    const x = (G.ex?.[me.id]||[]).find(y=>y.paper===paper), n = data.questions.length;
+    XM = {id:data.attempt, paper, title:x?.title||{en:'Exam',zh:'考试'}, pass:x?.pass||80, qs:data.questions, a:Array(n).fill(null), i:0};
+    try { const s = JSON.parse(bkGet(xmKey())||'null'); if (Array.isArray(s) && s.length===n) { XM.a = s.map(v=>[0,1,2,3].includes(v)?v:null); const k = XM.a.indexOf(null); XM.i = k<0 ? n : k; } } catch(e){}
+    guideScroll = null; RD = null; clPage(); examPaint();
+  } catch(e){ XM = null; toast(errMsg(e), 4000); }
+}
+function examPaint(){
+  const p = $('cardPage'); if (!p || !XM?.qs) return;
+  const zh = lang==='zh', n = XM.qs.length, i = XM.i, T = (o,sz,w) => { const [a,b] = tx2(o); return `<div style="font-size:${sz}px;line-height:1.35;${w?'font-weight:'+w:''}">${esc(a)}</div>${b&&b!==a?`<div class="sub" style="font-size:14px;margin-top:2px">${esc(b)}</div>`:''}`; };
+  p.innerHTML = pageShell('closeCard()', `${esc(zh?XM.title.zh:XM.title.en)} · ${Math.min(i+1,n)}/${n}`); p.scrollTop = 0;
+  const bar = `<div style="display:flex;gap:3px;margin-bottom:12px">${XM.a.map((v,j)=>`<div style="flex:1;height:5px;border-radius:2px;background:${j===i?'#F2B53C':v===null?'#e7e1d6':'#8E2424'}"></div>`).join('')}</div>`, ghost = 'flex:1;background:#fff;color:#2A211D;border:1px solid #d9d0c2';
+  if (i>=n) { const left = XM.a.map((v,j)=>v===null?j:-1).filter(j=>j>=0);
+    $('cardBody').innerHTML = bar + `<div style="text-align:center;padding:20px 4px"><div style="font-size:44px">${left.length?'✋':'✅'}</div><div style="font-size:19px;font-weight:800;margin:8px 0">${left.length?(zh?`还有 ${left.length} 题没答`:`${left.length} not answered yet`):(zh?'全部答完了':'All answered')}</div>
+      ${left.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${left.map(j=>`<button class="small-btn" style="min-width:48px;min-height:44px" onclick="examGo(${j})">${j+1}</button>`).join('')}</div>`:`<div class="note">${zh?'交卷后不能再改。':'You cannot change answers after you send it.'}</div><button class="btn green" id="xmSend" style="margin-top:12px" onclick="examSubmit()">${zh?'交卷':'Send my answers'}</button>`}
+      <button class="btn" style="${ghost};width:100%;margin-top:12px" onclick="examGo(${n-1})">‹ ${zh?'回去看':'Go back and check'}</button></div>`; return; }
+  const q = XM.qs[i];
+  $('cardBody').innerHTML = bar + `<div style="margin-bottom:12px">${bkPicker('examPaint()')}</div><div style="margin-bottom:16px">${T(q.q,21,800)}</div>` +
+    q.opts.map((o,j)=>{ const on = XM.a[i]===j; return `<button aria-pressed="${on}" onclick="examPick(${j})" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;min-height:58px;padding:12px 14px;margin:0 0 10px;border-radius:14px;color:#2A211D;background:${on?'#FBEFD2':'#fff'};border:2px solid ${on?'#C98A12':'#e7e1d6'}"><span style="flex:none;width:24px;height:24px;border-radius:50%;border:2px solid ${on?'#C98A12':'#c9bfae'};background:${on?'#C98A12':'#fff'};color:#fff;display:grid;place-items:center;font-size:14px">${on?'✓':''}</span><span style="min-width:0">${T(o,17)}</span></button>`; }).join('') +
+    `<div style="display:flex;gap:10px;margin-top:14px"><button class="btn" style="${ghost};${i?'':'visibility:hidden'}" onclick="examGo(${i-1})">${bkText('prev')}</button><button class="btn" style="flex:1" onclick="examGo(${i+1})">${bkText(i===n-1?'finish':'next')}</button></div>`;
+}
+function examGo(i){ XM.i = i; examPaint(); }
+function examPick(j){ const y = $('cardPage').scrollTop; XM.a[XM.i] = j; try { localStorage.setItem(xmKey(), JSON.stringify(XM.a)); } catch(e){} examPaint(); $('cardPage').scrollTop = y; }
+async function examSubmit(){
+  if (XM.busy || XM.a.includes(null)) return; const x = XM; x.busy = true; $('xmSend').disabled = true;
+  try { const {data, error} = await sb.rpc('exam_submit', {p_attempt:x.id, p_answers:x.a}); if (error) throw error;
+    try { localStorage.removeItem(xmKey()); } catch(e){}
+    XM = null; examResult(x, data); loadMarks(me.id).then(()=>paintGrow($('growBody'))).catch(()=>{});
+  } catch(e){ x.busy = false; if ($('xmSend')) $('xmSend').disabled = false; toast(errMsg(e), 5000); }
+}
+function examResult(x, r){
+  const zh = lang==='zh', p = $('cardPage'); if (!p) return;
+  const pages = (r.review||[]).map(c=>{ const k = DU?.cards?.find(y=>y.code===c), ch = (DU?.chapters||[]).find(y=>y.cards.includes(c)); return {c, open: !!(k && ch && chState(ch)==='open'), name: ch ? tx2(ch.title)[0] : ''}; });
+  p.innerHTML = pageShell('closeCard()', esc(zh?x.title.zh:x.title.en)); p.scrollTop = 0;
+  $('cardBody').innerHTML = `<div style="text-align:center;padding:16px 4px"><div style="font-size:46px">${r.passed?'🎉':'💪'}</div><div style="font-size:44px;font-weight:800;color:${r.passed?'#2e7d32':'#8E2424'}">${r.score}</div>
+    <div style="font-size:18px;font-weight:700">${r.passed?(zh?'合格！':'Passed!'):(zh?'这次还没合格':'Not passed this time')}</div><div class="note">${zh?`答对 ${r.right} / ${r.total} · 合格 ${x.pass}`:`${r.right} of ${r.total} right · pass ${x.pass}`}${r.key_missed?`<br>${zh?'必须会的题目答错了':'A must-know question was wrong'}`:''}</div></div>
+    ${pages.length?`<div class="sec">📖 ${zh?'再读这几页':'Read these pages again'}</div>${pages.map(q=>`<div class="card" style="padding:11px 12px;margin:6px 0;${q.open?'cursor:pointer':''}" ${q.open?`onclick="openCard('${esc(q.c)}')"`:''}><div class="split"><span><b data-xp="${esc(q.c)}">${esc(q.c)}</b>${q.name?`<div class="sub">${esc(q.name)}</div>`:''}</span><span>${q.open?'›':'🔒'}</span></div></div>`).join('')}`:''}
+    <button class="btn" style="margin-top:16px;width:100%" onclick="closeCard()">${zh?'完成':'Done'}</button>`;
+  pages.filter(q=>q.open).forEach(q=>cardContent(q.c).then(k=>{ const el = document.querySelector(`[data-xp="${q.c}"]`); if (el && k) el.textContent = tx2(k.title)[0]; }).catch(()=>{}));
 }
 function demoGrow(){
   const P=[['JC',1,'见习员工','Junior Crew',3,1800,30],['CR',2,'员工','Crew',3,1950,30],['SC',3,'资深员工','Senior Crew',3,2100,30],['ASUP',4,'副主管','Assistant Supervisor',6,2250,50],['SUP',5,'主管','Supervisor',6,2500,100],['SSUP',6,'资深主管','Senior Supervisor',6,3000,100],['AM',7,'副经理','Assistant Manager',12,3500,200],['MGR',8,'经理','Manager',12,4500,250],['SM',9,'资深 / 区域经理','Senior / Area Manager',12,5750,300]]
