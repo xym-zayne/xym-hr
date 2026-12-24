@@ -1,7 +1,7 @@
 // XYM HR – fast start: the app shell opens straight from the phone (cache first) and refreshes quietly in the background.
 // Data (Supabase) always goes to the network. Each release bumps CACHE so the new shell is downloaded fresh.
-const CACHE = 'xym-hr-v76';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'xym-hr-v77';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
 // Install the complete, matching HTML before taking over existing tabs.
 const VERSION = CACHE.slice(4);
 self.addEventListener('install', e => e.waitUntil((async()=>{
@@ -38,7 +38,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(CACHE).then(c=>c.match('./index.html')).then(hit=>hit || fetch(req)));
     return;
   }
-  if (u.search) return;                          // update check (index.html?u=...) always hits the network
+  if (u.search || u.pathname.endsWith('.webmanifest')) return;                          // update check (index.html?u=...) always hits the network
   e.respondWith(caches.match(req).then(hit => {
     const net = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; }).catch(() => hit || caches.match('./index.html'));
     return hit || net;
