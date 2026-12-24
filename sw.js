@@ -1,6 +1,6 @@
 // XYM HR – fast start: the app shell opens straight from the phone (cache first) and refreshes quietly in the background.
 // Data (Supabase) always goes to the network. Each release bumps CACHE so the new shell is downloaded fresh.
-const CACHE = 'xym-hr-v71';
+const CACHE = 'xym-hr-v72';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // Install the complete, matching HTML before taking over existing tabs.
 const VERSION = CACHE.slice(4);
@@ -9,6 +9,9 @@ self.addEventListener('install', e => e.waitUntil((async()=>{
   if (!res.ok || (await res.clone().text()).match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1] !== VERSION)
     throw Error('HR release not ready');
   const cache = await caches.open(CACHE);
+  const covers=await fetch('./books-v72.jpg',{cache:'reload'});
+  if(!covers.ok || !covers.headers.get('content-type')?.startsWith('image/')) throw Error('Covers not ready');
+  await cache.put('./books-v72.jpg',covers);
   await Promise.all([cache.put('./',res.clone()),cache.put('./index.html',res)]);
   await Promise.all(SHELL.slice(2).map(async path=>{
     try { const r=await fetch(path,{cache:'reload'}); if(r.ok) await cache.put(path,r); } catch (_) {}
