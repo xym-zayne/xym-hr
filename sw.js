@@ -1,6 +1,6 @@
 // XYM HR – fast start: the app shell opens straight from the phone (cache first) and refreshes quietly in the background.
 // Data (Supabase) always goes to the network. Each release bumps CACHE so the new shell is downloaded fresh.
-const CACHE = 'xym-hr-v81';
+const CACHE = 'xym-hr-v82';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
 // Install the complete, matching HTML before taking over existing tabs.
 const VERSION = CACHE.slice(4);
