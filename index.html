@@ -2128,16 +2128,15 @@ function blFlag(f){
     price:[`平时价钱 ${blRM(w)}`,`Usual price ${blRM(w)}`], closed:['这天店休','Shop was closed this day'],
     order:[`Stock app 订了 ${blQty(w)}`,`Stock app order says ${blQty(w)}`], noorder:['Stock app 没有这个订单','No order in the stock app'],
     nototal:['单上没有总数','No total on the bill'], total:[`单上总数 ${blRM(w)}，和每行加起来不一样`,`Bill says ${blRM(w)}, the rows add up to a different total`],
-    supplier:['可能选错供应商','May be a different supplier'], payer:['还没选谁付款','Who paid is not set'], dup:[`可能和 #${w} 重复`,`Looks the same as bill #${w}`]}[f.c];
+    supplier:['可能选错供应商','May be a different supplier'], dup:[`可能和 #${w} 重复`,`Looks the same as bill #${w}`]}[f.c];
   return m ? secText(m[0],m[1]) : f.c;
 }
 const blFlags = l => (l||[]).map(f=>`<div style="color:#B00020;font-size:13px;font-weight:600">⚠ ${esc(blFlag(f))}</div>`).join('');
-const blBad = b => b.flags.length>0 || b.lines.some(l=>l.flags.length);
-const blStatus = s => ({new:['等待读取','Waiting to be read'],reading:['正在读','Being read'],read:['等老板批准','Waiting for approval'],approved:['已批准 ✓','Approved ✓'],retake:['请重拍','Please take it again']}[s]||['',''])[lang==='zh'?0:1];
+const blStatus = s => ({new:['等待读取','Waiting to be read'],reading:['正在读','Being read'],read:['已读','Read'],approved:['已读 ✓','Read ✓'],retake:['请重拍','Please take it again']}[s]||['',''])[lang==='zh'?0:1];
 
 function billCard(){   // the way in, on the Duty page
   if (me.tablet || !(BL_STAFF || DEMO || me.role==='owner' || me.outlet==='TEST')) return '';
-  return `<button class="card" id="billCard" onclick="openBills()" style="display:flex;width:100%;gap:12px;align-items:center;text-align:left;margin-top:14px"><span style="font-size:26px">🧾</span><span style="flex:1"><b>${secText('供应商单','Supplier bills')}</b><span class="sub" style="display:block">${me.role==='owner'?secText('查看、批准、算这个月总数','Check, approve and total the month'):secText('收到单就拍照送出','Take a photo when a bill comes')}</span></span><span style="font-size:22px;color:var(--quiet)">›</span></button>`;
+  return `<button class="card" id="billCard" onclick="openBills()" style="display:flex;width:100%;gap:12px;align-items:center;text-align:left;margin-top:14px"><span style="font-size:26px">🧾</span><span style="flex:1"><b>${secText('供应商单','Supplier bills')}</b><span class="sub" style="display:block">${me.role==='owner'?secText('这个月总数、还没付的单','Month total and unpaid bills'):secText('收到单就拍照送出','Take a photo when a bill comes')}</span></span><span style="font-size:22px;color:var(--quiet)">›</span></button>`;
 }
 function openBills(){
   BL = {m:todayISO().slice(0,8)+'01', owner:me.role==='owner', view:'home', d:null, session:tabSession};
@@ -2209,35 +2208,38 @@ const blKL = ts => iso(new Date(new Date(ts).getTime() + (480 + new Date().getTi
 async function blWithdraw(id){ if (!confirm(secText('拿回这张单？','Take this bill back?'))) return; try { await api.billWithdraw(id); } catch(e){ toast(errMsg(e),4000); } blLoad(); }
 
 /* ---- owner: the month ---- */
-function blSums(d, m){   // cents, so that nothing is lost in rounding
-  const z = {ok:0,wait:0,jj:0,sup:{},type:{},rows:[]}, ym = m.slice(0,7);
+const blPaid = b => b.paid_by||'none', BL_PAID = {none:['还没付','Not paid yet'],BSD:['BSD 已付','Paid by BSD'],Jinjang:['Jinjang 已付','Paid by Jinjang']}, blPaidTxt = k => secText(BL_PAID[k][0],BL_PAID[k][1]);
+const blSum = b => b.lines.reduce((a,l)=>a+blCents(l.amount),0);
+function blSums(d, m){   // cents, so that nothing is lost in rounding. Every bill that is read counts, no approval needed
+  const z = {all:0,check:0,paid:{none:0,BSD:0,Jinjang:0},sup:{},type:{},rows:[]}, ym = m.slice(0,7);
   for (const b of d.bills) if (['read','approved'].includes(b.status)) for (const l of b.lines) {
     if ((l.day||blKL(b.uploaded_at)).slice(0,7)!==ym) continue;
-    const c = blCents(l.amount), it = d.items.find(i=>i.id===l.item_id), sup = d.suppliers.find(s=>s.id===b.supplier_id), type = l.type||it?.type||sup?.type||'other';
-    z.rows.push({b,l,it,sup,type,c});
-    if (b.who_paid==='Jinjang') { z.jj += c; continue; }
-    const k = b.status==='approved'?'ok':'wait'; z[k] += c;
-    (z.sup[b.supplier_id] ||= {ok:0,wait:0})[k] += c; (z.type[type] ||= {ok:0,wait:0})[k] += c;
+    const c = blCents(l.amount), it = d.items.find(i=>i.id===l.item_id), sup = d.suppliers.find(s=>s.id===b.supplier_id), type = l.type||it?.type||sup?.type||'other', k = blPaid(b);
+    z.rows.push({b,l,it,sup,type,c}); z.all += c; z.paid[k] += c; if (b.status==='read' && (l.flags.length||b.flags.length)) z.check += c;
+    const x = (z.sup[b.supplier_id] ||= {c:0,none:0}); x.c += c; if (k==='none') x.none += c;
+    (z.type[type] ||= {c:0}).c += c;
   }
   return z;
 }
 function blOwnerHtml(){
-  const d = BL.d, z = blSums(d,BL.m), un = d.bills.filter(b=>['new','reading'].includes(b.status)), rd = d.bills.filter(b=>b.status==='read'), again = d.bills.filter(b=>b.status==='retake'), done = d.bills.filter(b=>b.status==='approved');
+  const d = BL.d, z = blSums(d,BL.m), ym = BL.m.slice(0,7), un = d.bills.filter(b=>['new','reading'].includes(b.status)), again = d.bills.filter(b=>b.status==='retake');
+  const read = d.bills.filter(b=>['read','approved'].includes(b.status)).sort((a,b)=>(b.status==='read')-(a.status==='read')), here = b => b.lines.some(l=>(l.day||blKL(b.uploaded_at)).slice(0,7)===ym);
+  const owe = read.filter(b=>!b.paid_by), rest = read.filter(b=>b.paid_by && (here(b)||b.status==='read')), owed = owe.reduce((a,b)=>a+blSum(b),0);
   const run = d.run, busy = BL.calc || (run && ['requested','running'].includes(run.status) && Date.now()-new Date(run.at)<900000);
-  const final = !un.length && !rd.length && !again.length && done.length;
-  const tbl = (o,name) => Object.entries(o).sort((a,b)=>(b[1].ok+b[1].wait)-(a[1].ok+a[1].wait)).map(([k,v])=>`<div class="split" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${name(k)}</span><span style="text-align:right"><b>${blRM(v.ok/100)}</b>${v.wait?`<div class="sub">+ ${blRM(v.wait/100)} ${secText('未批准','not approved')}</div>`:''}</span></div>`).join('');
-  const row = b => { const sup = d.suppliers.find(s=>s.id===b.supplier_id), sum = b.lines.reduce((a,l)=>a+blCents(l.amount),0), days = b.lines.map(l=>l.day).filter(Boolean).sort();
-    const n = b.flags.length+b.lines.filter(l=>l.flags.length).length;
-    return `<button class="card" onclick="blShow(${b.id})" style="display:block;width:100%;text-align:left;padding:11px 13px;${n&&b.status!=='approved'?'border-left:4px solid #B00020':''}"><div class="split"><b>${blName(sup)}</b><b>${b.lines.length?blRM(sum/100):''}</b></div><div class="sub">#${b.id} · ${days.length?blDay(days[0])+(days.at(-1)!==days[0]?' – '+blDay(days.at(-1)):''):secText('送出 ','Sent ')+blDay(blKL(b.uploaded_at))} · ${blStatus(b.status)}</div>${n&&b.status==='read'?`<div style="color:#B00020;font-size:13.5px;font-weight:700;margin-top:3px">⚠ ${n} ${secText('个地方要看',n>1?'things to check':'thing to check')}</div>`:''}</button>`; };
+  const line = (n,v,sub) => `<div class="split" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${n}</span><span style="text-align:right"><b>${blRM(v/100)}</b>${sub?`<div class="sub">${sub}</div>`:''}</span></div>`;
+  const tbl = (o,name) => Object.entries(o).sort((a,b)=>b[1].c-a[1].c).map(([k,v])=>line(name(k),v.c,v.none?`${blPaidTxt('none')} ${blRM(v.none/100)}`:'')).join('');
+  const row = b => { const sup = d.suppliers.find(s=>s.id===b.supplier_id), days = b.lines.map(l=>l.day).filter(Boolean).sort(), n = b.flags.length+b.lines.filter(l=>l.flags.length).length, has = b.lines.length;
+    return `<button class="card" onclick="blShow(${b.id})" style="display:block;width:100%;text-align:left;padding:11px 13px;${n&&b.status==='read'?'border-left:4px solid #B00020':''}"><div class="split"><b>${blName(sup)}</b><b>${has?blRM(blSum(b)/100):''}</b></div><div class="sub">#${b.id} · ${days.length?blDay(days[0])+(days.at(-1)!==days[0]?' – '+blDay(days.at(-1)):''):secText('送出 ','Sent ')+blDay(blKL(b.uploaded_at))} · ${has?blPaidTxt(blPaid(b))+(b.paid_on?' '+blDay(b.paid_on):''):blStatus(b.status)}</div>${n&&b.status==='read'?`<div style="color:#B00020;font-size:13.5px;font-weight:700;margin-top:3px">⚠ ${n} ${secText('个地方要看',n>1?'things to check':'thing to check')}</div>`:''}</button>`; };
   const part = (t,list) => list.length ? `<div class="sec">${t} (${list.length})</div>${list.map(row).join('')}` : '';
   return `<div class="mnav"><button class="navb" onclick="blMonth(-1)" aria-label="${secText('上个月','Previous month')}">‹</button><div class="t" style="text-align:center">${blMonthName(BL.m)}</div><button class="navb" onclick="blMonth(1)" aria-label="${secText('下个月','Next month')}">›</button></div>
-   <div class="card hero"><div class="sub">${final?secText('最终总数 · BSD 付','Final total · paid by BSD'):secText('已批准总数 · BSD 付','Approved so far · paid by BSD')}</div><div class="big" style="font-size:36px" id="blTotal">${blRM(z.ok/100)}</div>
-    ${z.wait?`<div class="sub">+ ${blRM(z.wait/100)} ${secText('等你批准','waiting for your approval')}</div>`:''}${un.length?`<div class="sub">${secText(`还有 ${un.length} 张单没读`,`${un.length} bill${un.length>1?'s':''} not read yet`)}</div>`:''}${z.jj?`<div class="sub">${secText('Jinjang 付（在 Jinjang 月结单里算，不加进来）','Paid by Jinjang (counted in the Jinjang statement, not added here)')}: ${blRM(z.jj/100)}</div>`:''}</div>
+   <div class="card hero"><div class="sub">${secText('这个月的单，总数','Total of this month’s bills')}</div><div class="big" style="font-size:36px" id="blTotal">${blRM(z.all/100)}</div>
+    ${z.check?`<div class="sub">⚠ ${secText(`其中 ${blRM(z.check/100)} 有红色的地方要看`,`${blRM(z.check/100)} of it has something red to check`)}</div>`:''}${un.length?`<div class="sub">${secText(`还有 ${un.length} 张单没读`,`${un.length} bill${un.length>1?'s':''} not read yet`)}</div>`:''}</div>
    ${viewOnly?'':`<button class="btn" id="blCalcBtn" onclick="blCalc()" ${busy?'disabled':''}>${busy?secText('正在读单…','Reading bills…'):'🧮 '+secText('计算','Calculate')}</button>`}
    <div class="note" id="blRun" role="status">${esc(BL.msg||(busy?secText('大概几分钟。可以先离开这页，读好的会留着。','This takes a few minutes. You can leave this page, bills already read are kept.'):d.last_ok?secText('上次读单：','Last read: ')+fmtDay(blKL(d.last_ok)):secText('每晚打烊后自动读新的单。','New bills are read every night after closing.')))}</div>
-   ${part(secText('等你批准','Waiting for you'),rd)}${part(secText('还没读','Not read yet'),un)}${part(secText('要员工重拍','Staff must take again'),again)}
-   ${Object.keys(z.sup).length?`<div class="sec">${secText('按供应商','By supplier')}</div><div class="card">${tbl(z.sup,k=>blName(d.suppliers.find(s=>s.id===Number(k))))}</div><div class="sec">${secText('按种类','By type')}</div><div class="card">${tbl(z.type,blType)}</div><button class="btn ghost" id="blXls" onclick="blExcel()">⬇️ ${secText('下载 Excel (P&L 用)','Download Excel (for the P&L)')}</button>`:`<div class="note">${secText('这个月还没有读好的单。','No bills read for this month yet.')}</div>`}
-   ${part(secText('已批准','Approved'),done)}
+   ${z.all?`<div class="sec">${secText('谁付了','Who paid')}</div><div class="card">${['none','BSD','Jinjang'].map(k=>line(blPaidTxt(k),z.paid[k])).join('')}</div>`:''}
+   ${part(`${blPaidTxt('none')} · ${secText('全部月份','all months')} · ${blRM(owed/100)}`,owe)}${part(secText('还没读','Not read yet'),un)}${part(secText('要员工重拍','Staff must take again'),again)}
+   ${z.rows.length?`<div class="sec">${secText('按供应商','By supplier')}</div><div class="card">${tbl(z.sup,k=>blName(d.suppliers.find(s=>s.id===Number(k))))}</div><div class="sec">${secText('按种类','By type')}</div><div class="card">${tbl(z.type,blType)}</div><button class="btn ghost" id="blXls" onclick="blExcel()">⬇️ ${secText('下载 Excel (P&L 用)','Download Excel (for the P&L)')}</button>`:`<div class="note">${secText('这个月还没有读好的单。','No bills read for this month yet.')}</div>`}
+   ${part(secText('已付','Paid'),rest)}
    ${viewOnly?'':`<button class="btn ghost" onclick="BL.y=0;BL.view='send';blPaint();$('cardPage').scrollTop=0">📷 ${secText('自己送一张单','Send a bill myself')}</button>`}`;
 }
 function blMonth(n){ const d = parse(BL.m); d.setMonth(d.getMonth()+n); BL.m = iso(d); BL.msg = ''; blLoad(); }
@@ -2246,7 +2248,7 @@ async function blCalc(){
   try {
     const r = await api.billCalc(); if (BL!==s) return;
     if (r.error) { s.calc = false; s.msg = {limit:secText('Claude 配额用完了，请晚一点再按。','The Claude plan limit is full. Try again later.'),setup:secText('按钮还没有接上。新的单今晚会自动读。','The button is not connected yet. New bills are read tonight.')}[r.error] || secText('没有开始，请晚一点再试。','It did not start. Try again later.'); blPaint(); return; }
-    if (!r.run) { s.calc = false; await blLoad(); if (BL!==s) return; const left = s.d.bills.filter(b=>b.status==='read').length; s.msg = left ? secText(`全部读好了。还有 ${left} 张等你批准。`,`All bills are read. ${left} waiting for your approval.`) : secText('全部读好，总数在上面。','All bills are read. The total is above.'); blPaint(); return; }
+    if (!r.run) { s.calc = false; await blLoad(); if (BL!==s) return; const left = s.d.bills.filter(b=>b.status==='read').length; s.msg = left ? secText(`全部读好了。${left} 张有红色的地方要看。`,`All bills are read. ${left} with something red to check.`) : secText('全部读好，总数在上面。','All bills are read. The total is above.'); blPaint(); return; }
     blPoll(s, r.run, Date.now()+900000);
   } catch(e){ if (BL===s) { s.calc = false; s.msg = errMsg(e); blPaint(); } }
 }
@@ -2267,7 +2269,7 @@ function blShow(id){ BL.y = $('cardPage').scrollTop; BL.view = 'bill'; BL.id = i
 const blCur = () => BL.d.bills.find(b=>b.id===BL.id);
 function blBillHtml(){
   const b = blCur(); if (!b) { BL.view = 'home'; return blOwnerHtml(); }
-  const d = BL.d, sup = d.suppliers.find(s=>s.id===b.supplier_id), sum = b.lines.reduce((a,l)=>a+blCents(l.amount),0), open = b.status==='read' && !viewOnly;
+  const d = BL.d, sup = d.suppliers.find(s=>s.id===b.supplier_id), sum = blSum(b), open = b.status==='read' && !viewOnly;
   const items = d.items.filter(i=>i.supplier_id===b.supplier_id), iname = i => lang==='zh' ? (i.name_zh||i.name_en) : i.name_en;
   const form = l => `<div class="card" style="border:2px solid var(--red2)"><label class="field"><span>${secText('货','Item')}</span><select id="blI"><option value="">${secText('其他 / 新的货','Other / new item')}</option>${items.map(i=>`<option value="${i.id}" ${i.id===l.item_id?'selected':''}>${esc(iname(i))}</option>`).join('')}</select></label>
      ${l.id?'':`<label class="field"><span>${secText('货名（新的货才要写）','Name (only for a new item)')}</span><input id="blN"></label>`}
@@ -2284,9 +2286,9 @@ function blBillHtml(){
    ${b.reader_note?`<div class="note" style="${b.status==='retake'?'color:#B00020':''}">${esc(b.reader_note)}</div>`:''}
    ${b.flags.length?`<div class="card" style="border-left:4px solid #B00020">${blFlags(b.flags)}</div>`:''}
    ${b.lines.length?`<div class="card"><div class="split"><span>${secText('每行加起来','Rows add up to')}</span><b>${blRM(sum/100)}</b></div><div class="split"><span>${secText('单上写的总数','Total written on the bill')}</span>${open?`<input id="blW" inputmode="decimal" aria-label="${secText('单上写的总数','Total written on the bill')}" style="width:120px;text-align:right;padding:6px 8px;border:1.5px solid var(--line);border-radius:9px" value="${b.written_total==null?'':Number(b.written_total).toFixed(2)}" onchange="blDo('total',this.value)">`:`<b>${b.written_total==null?'?':blRM(b.written_total)}</b>`}</div>
-     <div class="split" style="margin-top:8px"><span>${secText('谁付款','Who paid')}</span><span>${open?['BSD','Jinjang'].map(w=>`<button class="chip sm ${b.who_paid===w?'on':''}" onclick="blDo('payer','${w}')">${w}</button>`).join(' '):`<b>${esc(b.who_paid||'?')}</b>`}</span></div></div>`:''}
+     <div style="margin-top:10px"><span>${secText('付了没有','Payment')}</span><div class="chips">${['none','BSD','Jinjang'].map(w=>`<button class="chip sm ${blPaid(b)===w?'on':''}" ${viewOnly?'disabled':''} onclick="blDo('paid','${w==='none'?'':w}')">${blPaidTxt(w)}</button>`).join('')}</div>${b.paid_on||b.paid_note?`<div class="sub">${b.paid_on?fmtDay(b.paid_on):''} ${esc(b.paid_note||'')}</div>`:''}</div></div>`:''}
    ${rows}${open?(BL.edit==='new'?form({day:b.lines.at(-1)?.day}):`<button class="small-btn" style="margin-top:8px" onclick="BL.edit='new';blPaint()">＋ ${secText('加一行','Add a row')}</button>`):''}
-   ${open?`<button class="btn green" onclick="blApprove()">✓ ${secText('批准','Approve')} ${blRM(sum/100)}</button><div class="note">${secText('批准后会记住货名，下次自动认得。不会付款，也不会改价目表。','Approving saves the item names for next time. It does not pay anyone and does not change the price list.')}</div>`:''}
+   ${open?`<button class="btn green" onclick="blDo('approve')">✓ ${secText('我看过了，数目对','I checked it, the numbers are right')}</button><div class="note">${secText('这张单已经算在总数里。按了红色就没有，货名也会记住。不会付款，也不会改价目表。','This bill already counts in the total. This clears the red and remembers the item names. It does not pay anyone and does not change the price list.')}</div>`:''}
    ${!viewOnly&&b.status==='approved'?`<button class="btn ghost" onclick="blDo('reopen')">${secText('重新打开来改','Open again to change')}</button>`:''}
    ${!viewOnly&&['read','retake'].includes(b.status)?`<button class="btn ghost" onclick="blAsk('reread')">${secText('叫 Claude 再读一次','Have it read again')}</button>`:''}
    ${!viewOnly&&['new','read','retake'].includes(b.status)?`<button class="btn ghost" onclick="blAsk('cancel')">${secText('不算这张单','Do not count this bill')}</button>`:''}`;
@@ -2299,12 +2301,11 @@ async function blPhoto(btn,i){
 }
 async function blDo(act,val){
   const s = BL, y = $('cardPage').scrollTop; if (s.saving) return; s.saving = true;
-  try { await api.billAct(s.id,act,val??null); if (['approve','cancel','reread'].includes(act)) { s.view = 'home'; toast({approve:secText('已批准 ✓','Approved ✓'),cancel:secText('这张单不算了','This bill is not counted'),reread:secText('会再读一次','It will be read again')}[act]); } }
+  try { await api.billAct(s.id,act,val??null); if (['approve','cancel','reread'].includes(act)) { s.view = 'home'; toast({approve:secText('好了 ✓','Done ✓'),cancel:secText('这张单不算了','This bill is not counted'),reread:secText('会再读一次','It will be read again')}[act]); } }
   catch(e){ toast(errMsg(e),4500); }
   s.saving = false; if (BL!==s) return; await blLoad(); if (BL===s && $('cardPage')) $('cardPage').scrollTop = s.view==='home' ? (s.y||0) : y;
 }
 function blAsk(act){ if (confirm(act==='cancel'?secText('这张单不算进总数？','Leave this bill out of the total?'):secText('再读一次会盖掉你改过的。确定？','Reading again replaces your changes. Continue?'))) blDo(act); }
-function blApprove(){ const b = blCur(); if (blBad(b) && !confirm(secText('还有红色的地方。你看过了，还是要批准？','Some things are still red. You checked them and want to approve?'))) return; blDo('approve'); }
 const blNum = id => { const v = $(id).value.replace(/,/g,'').trim(); if (v==='') return null; if (!/^-?\d+(\.\d+)?$/.test(v)) throw Error(secText('数字不对：','Not a number: ')+v); return Number(v); };
 async function blSaveLine(id){
   const s = BL, y = $('cardPage').scrollTop; if (s.saving) return;
@@ -2323,12 +2324,12 @@ async function blExcel(){
     if (!window.XLSX) await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
     const m = BL.m, d = BL.d, z = blSums(d,m), wb = XLSX.utils.book_new(), en = s => s?.name||'';
     const add = (n,rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length?rows:[{'-':'(none)'}]), n);
-    const sum = [{Group:'TOTAL',Name:'Paid by BSD','Approved RM':z.ok/100,'Not approved RM':z.wait/100}];
-    for (const [k,v] of Object.entries(z.sup)) sum.push({Group:'Supplier',Name:en(d.suppliers.find(s=>s.id===Number(k))),'Approved RM':v.ok/100,'Not approved RM':v.wait/100});
-    for (const [k,v] of Object.entries(z.type)) sum.push({Group:'Type',Name:BL_TYPES[k][1],'Approved RM':v.ok/100,'Not approved RM':v.wait/100});
-    if (z.jj) sum.push({Group:'Not added',Name:'Paid by Jinjang (in the Jinjang statement)','Approved RM':z.jj/100});
+    const sum = [{Group:'TOTAL',Name:'All bills','Total RM':z.all/100}];
+    for (const k of ['none','BSD','Jinjang']) sum.push({Group:'Payment',Name:BL_PAID[k][1],'Total RM':z.paid[k]/100});
+    for (const [k,v] of Object.entries(z.sup)) sum.push({Group:'Supplier',Name:en(d.suppliers.find(s=>s.id===Number(k))),'Total RM':v.c/100,'Not paid yet RM':v.none/100});
+    for (const [k,v] of Object.entries(z.type)) sum.push({Group:'Type',Name:BL_TYPES[k][1],'Total RM':v.c/100});
     add('Summary',sum);
-    add('Rows',z.rows.sort((a,b)=>(a.l.day||'').localeCompare(b.l.day||'')).map(({b,l,it,sup,type,c})=>({Date:l.day||'',Supplier:en(sup),Item:it?.name_en||l.raw||'','On the bill':l.raw||'',Type:BL_TYPES[type][1],Qty:l.qty==null?'':Number(l.qty),Unit:l.unit||it?.unit||'','Price RM':l.price==null?'':Number(l.price),'Amount RM':c/100,'Paid by':b.who_paid||'',Bill:b.id,Status:b.status==='approved'?'Approved':'Not approved'})));
+    add('Rows',z.rows.sort((a,b)=>(a.l.day||'').localeCompare(b.l.day||'')).map(({b,l,it,sup,type,c})=>({Date:l.day||'',Supplier:en(sup),Item:it?.name_en||l.raw||'','On the bill':l.raw||'',Type:BL_TYPES[type][1],Qty:l.qty==null?'':Number(l.qty),Unit:l.unit||it?.unit||'','Price RM':l.price==null?'':Number(l.price),'Amount RM':c/100,Payment:BL_PAID[blPaid(b)][1],'Paid on':b.paid_on||'',Bill:b.id,'To check':b.status==='read'?'yes':''})));
     XLSX.writeFile(wb, `Supplier bills ${m.slice(0,7)}.xlsx`);
   } catch(e){ toast(errMsg(e),5000); }
   if ($('blXls')) $('blXls').disabled = false;
@@ -3547,18 +3548,18 @@ function demoBills(who){   // made-up supplier and prices, for ?demo only
   const items = [{id:1,supplier_id:1,name_en:'Item A',name_zh:'货 A',unit:'pack',type:'food'},{id:2,supplier_id:1,name_en:'Item B',name_zh:'货 B',unit:'bag',type:'packaging'}];
   const L = (id,n,raw,item_id,qty,price,flags=[],amount=qty*price) => ({id,day:day(n),raw,item_id,type:null,qty,unit:null,price,amount,flags});
   const now = new Date().toISOString();
-  const bills = [{id:1,supplier_id:1,status:'approved',uploaded_at:now,who:'Becky',who_paid:'BSD',written_total:30,flags:[],pages:['a'],lines:[L(1,3,'甲',1,10,3)]},
-    {id:2,supplier_id:1,status:'read',uploaded_at:now,who:'Yee Voon',who_paid:'BSD',written_total:65,flags:[{c:'total',was:65}],pages:['a','b'],lines:[L(2,2,'甲',1,10,4,[{c:'price',was:3}]),L(3,1,'乙',2,10,2,[{c:'closed'},{c:'noorder'}])]},
-    {id:3,supplier_id:1,status:'new',uploaded_at:now,who:'Yee Voon',who_paid:'BSD',written_total:null,flags:[],pages:['a'],lines:[]}];
+  const bills = [{id:1,supplier_id:1,status:'approved',uploaded_at:now,who:'Becky',paid_by:null,written_total:30,flags:[],pages:['a'],lines:[L(1,3,'甲',1,10,3)]},
+    {id:2,supplier_id:1,status:'read',uploaded_at:now,who:'Yee Voon',paid_by:null,written_total:65,flags:[{c:'total',was:65}],pages:['a','b'],lines:[L(2,2,'甲',1,10,4,[{c:'price',was:3}]),L(3,1,'乙',2,10,2,[{c:'closed'},{c:'noorder'}])]},
+    {id:3,supplier_id:1,status:'new',uploaded_at:now,who:'Yee Voon',paid_by:null,written_total:null,flags:[],pages:['a'],lines:[]}];
   let run = null, nid = 10; const pic = 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#eee"/></svg>');
   const check = b => { b.flags = b.written_total!=null && Math.abs(b.lines.reduce((a,l)=>a+l.amount,0)-b.written_total)>.05 ? [{c:'total',was:b.written_total}] : []; }, get = id => bills.find(b=>b.id===id);
   return { async billSuppliers(){ return sup; }, async billUpload(){ return {path:'x',url:pic}; }, async billPhoto(){ return pic; },
     async billMine(){ return bills.map(b=>({id:b.id,supplier:sup[b.supplier_id-1].name,supplier_zh:sup[b.supplier_id-1].name_zh,pages:b.pages.length,status:b.status,uploaded_at:b.uploaded_at,who:b.who,mine:b.who===who().nickname})).reverse(); },
-    async billSubmit(s,p){ bills.push({id:++nid,supplier_id:s,status:'new',uploaded_at:now,who:who().nickname,who_paid:'BSD',written_total:null,flags:[],pages:p.map(()=>'a'),lines:[]}); return nid; },
+    async billSubmit(s,p){ bills.push({id:++nid,supplier_id:s,status:'new',uploaded_at:now,who:who().nickname,paid_by:null,written_total:null,flags:[],pages:p.map(()=>'a'),lines:[]}); return nid; },
     async billWithdraw(id){ bills.splice(bills.indexOf(get(id)),1); },
     async billMonth(){ return structuredClone({bills:bills.slice().reverse(),suppliers:sup,items,run,last_ok:null}); },
     async billLine(id,line,p){ const b = get(id); if (p.remove) b.lines = b.lines.filter(l=>l.id!==line); else if (line) Object.assign(b.lines.find(l=>l.id===line),p,{flags:[]}); else b.lines.push({id:++nid,unit:null,flags:[],...p}); check(b); },
-    async billAct(id,act,v){ const b = get(id); if (act==='approve') b.status = 'approved'; else if (act==='reopen') b.status = 'read'; else if (act==='reread') { b.status = 'new'; b.lines = []; b.flags = []; } else if (act==='payer') b.who_paid = v; else if (act==='total') { b.written_total = v===''?null:Number(v); check(b); } else bills.splice(bills.indexOf(b),1); },
+    async billAct(id,act,v){ const b = get(id); if (act==='approve') b.status = 'approved'; else if (act==='reopen') b.status = 'read'; else if (act==='reread') { b.status = 'new'; b.lines = []; b.flags = []; } else if (act==='paid') b.paid_by = v||null; else if (act==='total') { b.written_total = v===''?null:Number(v); check(b); } else bills.splice(bills.indexOf(b),1); },
     async billCalc(){ const w = bills.filter(b=>b.status==='new'); if (!w.length) return {run:null}; run = {id:++nid,status:'running',at:new Date().toISOString()};
       setTimeout(()=>{ w.forEach(b=>Object.assign(b,{status:'read',written_total:12,lines:[L(++nid,1,'甲',1,4,3)]})); run = {...run,status:'done',read:w.length}; },1500); return {run:run.id}; } };
 }
